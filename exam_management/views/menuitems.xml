@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <menuitem id="menu_exam_management_root"
+        name="Gestion des examens"
+        sequence="10"/>
+
+    <menuitem id="menu_exam_room"
+        name="Salles"
+        parent="menu_exam_management_root"
+        action="action_exam_room"
+        sequence="1"/>
+
+</odoo>

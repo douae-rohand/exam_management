@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_exam_room_list" model="ir.ui.view">
+        <field name="name">exam.room.list</field>
+        <field name="model">exam.room</field>
+        <field name="arch" type="xml">
+            <list string="Salles" default_order="name">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="capacity"/>
+                <field name="room_type"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_exam_room_form" model="ir.ui.view">
+        <field name="name">exam.room.form</field>
+        <field name="model">exam.room</field>
+        <field name="arch" type="xml">
+            <form string="Salle">
+                <sheet>
+                    <widget name="web_ribbon" title="Archivée" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <group>
+                        <group name="room_details">
+                            <field name="name" placeholder="ex. Salle A101"/>
+                            <field name="code"/>
+                            <field name="room_type"/>
+                        </group>
+                        <group name="room_features">
+                            <field name="capacity"/>
+                            <field name="state"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Indisponibilités" name="unavailabilities">
+                            <field name="unavailability_ids">
+                                <list editable="bottom">
+                                    <field name="date_start"/>
+                                    <field name="date_end"/>
+                                    <field name="reason"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_exam_room_search" model="ir.ui.view">
+        <field name="name">exam.room.search</field>
+        <field name="model">exam.room</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher une salle">
+                <field name="name"/>
+                <field name="code"/>
+                <filter string="Disponible" name="state_available" domain="[('state', '=', 'available')]"/>
+                <filter string="Indisponible" name="state_unavailable" domain="[('state', '=', 'unavailable')]"/>
+                <separator/>
+                <filter string="Salle classique" name="type_classic" domain="[('room_type', '=', 'classic')]"/>
+                <filter string="Amphithéâtre" name="type_amphitheater" domain="[('room_type', '=', 'amphitheater')]"/>
+                <filter string="Laboratoire informatique" name="type_computer_lab" domain="[('room_type', '=', 'computer_lab')]"/>
+                <filter string="Autre" name="type_other" domain="[('room_type', '=', 'other')]"/>
+                <separator/>
+                <filter string="Archivées" name="inactive" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_room" model="ir.actions.act_window">
+        <field name="name">Salles</field>
+        <field name="res_model">exam.room</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_exam_room_search"/>
+    </record>
+
+</odoo>
