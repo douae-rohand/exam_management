@@ -6,7 +6,11 @@
     'category': 'Education',
     'version': '20.0.1.0.0',
     'depends': ['base', 'mail'],
-    'data': [],
+    'data': [
+        'security/ir.access.csv',
+        'views/exam_room_views.xml',
+        'views/menuitems.xml',
+    ],
     'installable': True,
     'application': True,
 }
