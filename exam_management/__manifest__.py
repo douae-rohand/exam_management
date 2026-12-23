@@ -9,6 +9,7 @@
     'data': [
         'security/ir.access.csv',
         'views/exam_room_views.xml',
+        'views/exam_invigilator_views.xml',
         'views/menuitems.xml',
     ],
     'installable': True,

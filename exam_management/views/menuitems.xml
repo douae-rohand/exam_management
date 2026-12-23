@@ -11,4 +11,10 @@
         action="action_exam_room"
         sequence="1"/>
 
+    <menuitem id="menu_exam_invigilator"
+        name="Surveillants"
+        parent="menu_exam_management_root"
+        action="action_exam_invigilator"
+        sequence="2"/>
+
 </odoo>

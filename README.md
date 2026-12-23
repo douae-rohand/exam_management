@@ -1,4 +1,4 @@
-# Gestion des examens — Module Odoo 20 Community
+# Gestion des examens - Module Odoo 20 Community
 
 Module personnalisé `exam_management` pour la gestion et la planification des examens d'un établissement universitaire / école d'ingénieurs.
 

@@ -1,3 +1,5 @@
 id,name,model_id,group_id/id,operation,domain
 access_exam_room_user,Salle d'examen : accès utilisateur,exam.room,base.group_user,crud,
 access_exam_room_unavailability_user,Indisponibilité de salle : accès utilisateur,exam.room.unavailability,base.group_user,crud,
+access_exam_invigilator_user,Surveillant : accès utilisateur,exam.invigilator,base.group_user,crud,
+access_exam_invigilator_unavailability_user,Indisponibilité de surveillant : accès utilisateur,exam.invigilator.unavailability,base.group_user,crud,
