@@ -89,6 +89,16 @@ class ExamExam(models.Model):
         string="Salles",
         compute='_compute_room_names',
     )
+    required_room_type = fields.Selection(
+        selection=[
+            ('classic', "Salle classique"),
+            ('amphitheater', "Amphithéâtre"),
+            ('computer_lab', "Laboratoire informatique"),
+            ('other', "Autre"),
+        ],
+        string="Type de salle requis",
+    )
+    is_auto_proposed = fields.Boolean(string="Proposé automatiquement")
     anomalies = fields.Text(
         string="Anomalies",
         compute='_compute_anomalies',
@@ -168,18 +178,26 @@ class ExamExam(models.Model):
         self.ensure_one()
         return self.room_line_ids.mapped('invigilator_ids')
 
-    def _rest_gap(self, other_start, other_end):
-        """Minutes séparant cet examen d'un autre ; 0 si chevauchement, None si non planifié."""
-        self.ensure_one()
-        if not (other_start and other_end):
+    @api.model
+    def _rest_gap_between(self, start_a, end_a, start_b, end_b):
+        """Minutes séparant deux périodes ; 0 si chevauchement, None si l'une est incomplète.
+
+        Version générique réutilisée par _rest_gap et par l'affectation assistée.
+        """
+        if not (start_a and end_a and start_b and end_b):
             return None
-        if other_start >= self.date_end:
-            delta = other_start - self.date_end
-        elif self.date_start >= other_end:
-            delta = self.date_start - other_end
+        if start_b >= end_a:
+            delta = start_b - end_a
+        elif start_a >= end_b:
+            delta = start_a - end_b
         else:
             return 0
         return delta.total_seconds() / 60.0
+
+    def _rest_gap(self, other_start, other_end):
+        """Minutes séparant cet examen d'un autre ; 0 si chevauchement, None si non planifié."""
+        self.ensure_one()
+        return self._rest_gap_between(self.date_start, self.date_end, other_start, other_end)
 
     def _find_room_conflicts(self):
         """Lignes de salle (d'autres examens) qui occupent la même salle sur un créneau chevauchant."""
@@ -380,8 +398,11 @@ class ExamExam(models.Model):
 
     def _check_invigilators_max_per_day(self):
         self.ensure_one()
+        invigilators = self._get_invigilators()
+        if not invigilators or not self.date_start:
+            return
         day = self._get_local_day(self.date_start)
-        for invigilator in self._get_invigilators():
+        for invigilator in invigilators:
             others = self._get_invigilator_supervisions(invigilator, same_session=False).filtered(
                 lambda l: l.exam_id.date_start
                 and self._get_local_day(l.exam_id.date_start) == day)
@@ -427,3 +448,134 @@ class ExamExam(models.Model):
                     "Trop de surveillants dans la salle « %s » : %s affecté(s), maximum %s.",
                     line.room_id.name, len(line.invigilator_ids), max_invigilators,
                 ))
+
+    # ------------------------------------------------------------------
+    # Affectation assistée (utilisée par exam.session._propose_planning)
+    # ------------------------------------------------------------------
+
+    def _is_room_free(self, room, start, end):
+        """Vrai si la salle est active, disponible et libre sur la période (start, end)."""
+        self.ensure_one()
+        if not room.active or room.state != 'available':
+            return False
+        blocked = room.unavailability_ids.filtered(
+            lambda u: self._periods_overlap(u.date_start, u.date_end, start, end))
+        if blocked:
+            return False
+        booked = self.env['exam.exam.room'].search_count([
+            ('room_id', '=', room.id),
+            ('exam_id.date_start', '<', end),
+            ('exam_id.date_end', '>', start),
+        ])
+        return not booked
+
+    def _is_invigilator_free(self, invigilator, start, end):
+        """Vrai si le surveillant peut surveiller sur la période (start, end).
+
+        Réutilise les outils de l'étape 5 : _get_invigilator_supervisions,
+        _get_local_day et _rest_gap_between.
+        """
+        self.ensure_one()
+        if not invigilator.active:
+            return False
+        blocked = invigilator.unavailability_ids.filtered(
+            lambda u: self._periods_overlap(u.date_start, u.date_end, start, end))
+        if blocked:
+            return False
+        supervisions = self._get_invigilator_supervisions(invigilator, same_session=False)
+        if supervisions.filtered(lambda line: self._periods_overlap(
+                line.exam_id.date_start, line.exam_id.date_end, start, end)):
+            return False
+        day = self._get_local_day(start)
+        same_day = supervisions.filtered(
+            lambda line: line.exam_id.date_start
+            and self._get_local_day(line.exam_id.date_start) == day)
+        if len(same_day) + 1 > invigilator.max_per_day:
+            return False
+        in_session = self._get_invigilator_supervisions(invigilator, same_session=True)
+        if len(in_session) + 1 > invigilator.max_per_session:
+            return False
+        rest = self.session_id.rest_minutes or 0
+        if rest > 0:
+            for line in in_session:
+                gap = self._rest_gap_between(
+                    start, end, line.exam_id.date_start, line.exam_id.date_end)
+                if gap is not None and 0 < gap < rest:
+                    return False
+        return True
+
+    def _find_candidate_rooms(self, start, end):
+        """Salles libres sur la période, du type requis le cas échéant, plus grandes d'abord."""
+        self.ensure_one()
+        domain = [('active', '=', True), ('state', '=', 'available')]
+        if self.required_room_type:
+            domain.append(('room_type', '=', self.required_room_type))
+        rooms = self.env['exam.room'].search(domain)
+        rooms = rooms.filtered(lambda room: self._is_room_free(room, start, end))
+        return rooms.sorted(key=lambda room: room.capacity, reverse=True)
+
+    def _pick_rooms(self, rooms, needed):
+        """Choisit le moins de salles possible (les plus grandes d'abord) pour couvrir
+        `needed` étudiants. Renvoie un recordset vide si la capacité totale est insuffisante.
+        """
+        self.ensure_one()
+        chosen = self.env['exam.room']
+        capacity = 0
+        for room in rooms:
+            chosen |= room
+            capacity += room.capacity
+            if capacity >= needed:
+                return chosen
+        return self.env['exam.room']
+
+    def _find_candidate_invigilators(self, start, end):
+        """Surveillants disponibles sur la période, du moins chargé au plus chargé."""
+        self.ensure_one()
+        invigilators = self.env['exam.invigilator'].search([('active', '=', True)])
+        invigilators = invigilators.filtered(
+            lambda invigilator: self._is_invigilator_free(invigilator, start, end))
+        return invigilators.sorted(
+            key=lambda invigilator: len(
+                self._get_invigilator_supervisions(invigilator, same_session=True)))
+
+    def _auto_place(self, slot):
+        """Tente de placer complètement l'examen sur le créneau `slot`.
+
+        Réutilise le contrôle global de l'étape 5 (_check_conflicts) à l'intérieur
+        d'un savepoint : en cas d'échec, rien n'est conservé (placement tout ou rien).
+        Renvoie (True, '') en cas de succès, sinon (False, raison précise).
+        """
+        self.ensure_one()
+        if not self.student_count:
+            return False, _("aucun étudiant à placer")
+        start = slot.date_start
+        end = slot.date_start + timedelta(hours=self.duration)
+        rooms = self._pick_rooms(self._find_candidate_rooms(start, end), self.student_count)
+        if not rooms:
+            return False, _("capacité de salles insuffisante pour %s étudiant(s)",
+                            self.student_count)
+        per_room = self.session_id.min_invigilators or 0
+        needed = len(rooms) * per_room
+        invigilators = self._find_candidate_invigilators(start, end)[:needed]
+        if len(invigilators) < needed:
+            return False, _("surveillants disponibles insuffisants (%s sur %s)",
+                            len(invigilators), needed)
+        try:
+            with self.env.cr.savepoint():
+                self.write({'slot_id': slot.id})
+                remaining = self.student_count
+                for index, room in enumerate(rooms):
+                    count = min(room.capacity, remaining)
+                    remaining -= count
+                    room_invigilators = invigilators[index * per_room:(index + 1) * per_room]
+                    self.env['exam.exam.room'].create({
+                        'exam_id': self.id,
+                        'room_id': room.id,
+                        'student_count': count,
+                        'invigilator_ids': [fields.Command.set(room_invigilators.ids)],
+                    })
+                self._check_conflicts()
+        except ValidationError as error:
+            return False, str(error.args[0])
+        self.write({'is_auto_proposed': True})
+        return True, ''

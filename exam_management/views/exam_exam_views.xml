@@ -17,6 +17,7 @@
                 <field name="date_start"/>
                 <field name="date_end"/>
                 <field name="room_names"/>
+                <field name="is_auto_proposed" optional="hide"/>
             </list>
         </field>
     </record>
@@ -44,6 +45,8 @@
                             <field name="date_start"/>
                             <field name="date_end"/>
                             <field name="student_count"/>
+                            <field name="required_room_type"/>
+                            <field name="is_auto_proposed" readonly="1"/>
                         </group>
                     </group>
                     <group name="exam_groups">
@@ -89,6 +92,10 @@
                 <filter string="Examen normal" name="type_normal" domain="[('exam_type', '=', 'normal')]"/>
                 <filter string="Rattrapage" name="type_resit" domain="[('exam_type', '=', 'resit')]"/>
                 <filter string="Contrôle" name="type_control" domain="[('exam_type', '=', 'control')]"/>
+                <separator/>
+                <filter string="Proposé automatiquement" name="auto_proposed"
+                    domain="[('is_auto_proposed', '=', True)]"/>
+                <filter string="Sans salle" name="no_room" domain="[('room_line_ids', '=', False)]"/>
                 <separator/>
                 <group name="groupby">
                     <filter string="Session" name="group_session" context="{'group_by': 'session_id'}"/>

@@ -18,6 +18,13 @@
         <field name="model">exam.session</field>
         <field name="arch" type="xml">
             <form string="Session">
+                <header>
+                    <button name="action_propose_planning" type="object"
+                        string="Proposer un planning" class="btn-primary"/>
+                    <button name="action_cancel_proposal" type="object"
+                        string="Annuler la proposition"
+                        confirm="Retirer toutes les affectations proposées automatiquement ?"/>
+                </header>
                 <sheet>
                     <group>
                         <group name="session_details">
@@ -56,6 +63,10 @@
                                     <field name="rest_minutes"/>
                                 </group>
                             </group>
+                        </page>
+                        <page string="Rapport" name="report">
+                            <field name="proposal_report" readonly="1" nolabel="1"
+                                placeholder="Aucun calcul lancé. Utilisez « Proposer un planning »."/>
                         </page>
                     </notebook>
                 </sheet>
