@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
@@ -12,6 +14,10 @@ class ExamExam(models.Model):
         comodel_name='exam.session',
         string="Session",
         required=True,
+    )
+    slot_id = fields.Many2one(
+        comodel_name='exam.slot',
+        string="Créneau",
     )
     program_id = fields.Many2one(
         comodel_name='exam.program',
@@ -49,6 +55,16 @@ class ExamExam(models.Model):
         store=True,
     )
     duration = fields.Float(string="Durée")
+    date_start = fields.Datetime(
+        string="Début",
+        compute='_compute_dates',
+        store=True,
+    )
+    date_end = fields.Datetime(
+        string="Fin",
+        compute='_compute_dates',
+        store=True,
+    )
     responsible_id = fields.Many2one(
         comodel_name='exam.invigilator',
         string="Responsable",
@@ -64,11 +80,35 @@ class ExamExam(models.Model):
         default='normal',
     )
     instructions = fields.Text(string="Consignes particulières")
+    room_line_ids = fields.One2many(
+        comodel_name='exam.exam.room',
+        inverse_name='exam_id',
+        string="Salles et surveillants",
+    )
+    room_names = fields.Char(
+        string="Salles",
+        compute='_compute_room_names',
+    )
 
     _duration_positive = models.Constraint(
         'CHECK (duration > 0)',
         "La durée de l'examen doit être supérieure à 0.",
     )
+
+    @api.depends('slot_id', 'slot_id.date_start', 'duration')
+    def _compute_dates(self):
+        for exam in self:
+            if exam.slot_id and exam.duration:
+                exam.date_start = exam.slot_id.date_start
+                exam.date_end = exam.slot_id.date_start + timedelta(hours=exam.duration)
+            else:
+                exam.date_start = False
+                exam.date_end = False
+
+    @api.depends('room_line_ids.room_id')
+    def _compute_room_names(self):
+        for exam in self:
+            exam.room_names = ", ".join(exam.room_line_ids.mapped('room_id.name'))
 
     @api.depends('group_ids', 'group_ids.student_count')
     def _compute_student_count(self):
@@ -90,3 +130,9 @@ class ExamExam(models.Model):
                         "Le groupe « %s » n'appartient pas à la même filière et au même niveau que l'examen.",
                         group.display_name,
                     ))
+
+    @api.constrains('slot_id', 'date_end')
+    def _check_duration_fits_slot(self):
+        for exam in self:
+            if exam.slot_id and exam.date_end and exam.date_end > exam.slot_id.date_end:
+                raise ValidationError(_("La durée de l'examen dépasse la fin du créneau."))

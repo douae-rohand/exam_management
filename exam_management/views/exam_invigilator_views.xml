@@ -49,6 +49,16 @@
                                 </list>
                             </field>
                         </page>
+                        <page string="Surveillances" name="supervisions">
+                            <field name="supervision_ids">
+                                <list>
+                                    <field name="exam_id"/>
+                                    <field name="room_id"/>
+                                    <field name="date_start"/>
+                                    <field name="date_end"/>
+                                </list>
+                            </field>
+                        </page>
                     </notebook>
                 </sheet>
             </form>

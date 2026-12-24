@@ -34,6 +34,11 @@ class ExamRoom(models.Model):
         inverse_name='room_id',
         string="Indisponibilités",
     )
+    room_line_ids = fields.One2many(
+        comodel_name='exam.exam.room',
+        inverse_name='room_id',
+        string="Examens",
+    )
 
     _code_uniq = models.Constraint(
         'UNIQUE (code)',

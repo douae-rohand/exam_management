@@ -38,6 +38,14 @@
                                 </list>
                             </field>
                         </page>
+                        <page string="Créneaux" name="slots">
+                            <field name="slot_ids">
+                                <list editable="bottom">
+                                    <field name="date_start"/>
+                                    <field name="date_end"/>
+                                </list>
+                            </field>
+                        </page>
                     </notebook>
                 </sheet>
             </form>

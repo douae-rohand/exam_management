@@ -14,6 +14,9 @@
                 <field name="student_count"/>
                 <field name="duration" widget="float_time"/>
                 <field name="exam_type"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="room_names"/>
             </list>
         </field>
     </record>
@@ -29,6 +32,7 @@
                             <field name="name"/>
                             <field name="code"/>
                             <field name="session_id"/>
+                            <field name="slot_id" domain="[('session_id', '=', session_id)]"/>
                             <field name="exam_type"/>
                             <field name="responsible_id"/>
                         </group>
@@ -37,6 +41,8 @@
                             <field name="level_id"/>
                             <field name="semester"/>
                             <field name="duration" widget="float_time"/>
+                            <field name="date_start"/>
+                            <field name="date_end"/>
                             <field name="student_count"/>
                         </group>
                     </group>
@@ -47,6 +53,16 @@
                     <notebook>
                         <page string="Consignes" name="instructions">
                             <field name="instructions" placeholder="Consignes particulières..."/>
+                        </page>
+                        <page string="Planification" name="planning">
+                            <field name="room_line_ids">
+                                <list editable="bottom">
+                                    <field name="room_id"/>
+                                    <field name="room_capacity" readonly="1"/>
+                                    <field name="student_count"/>
+                                    <field name="invigilator_ids" widget="many2many_tags"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>

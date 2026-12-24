@@ -33,6 +33,14 @@ class ExamInvigilator(models.Model):
         inverse_name='invigilator_id',
         string="Indisponibilités",
     )
+    supervision_ids = fields.Many2many(
+        comodel_name='exam.exam.room',
+        relation='exam_exam_room_exam_invigilator_rel',
+        column1='exam_invigilator_id',
+        column2='exam_exam_room_id',
+        string="Surveillances",
+        readonly=True,
+    )
 
     _registration_number_uniq = models.Constraint(
         'UNIQUE (registration_number)',

@@ -14,6 +14,11 @@ class ExamSession(models.Model):
         inverse_name='session_id',
         string="Examens",
     )
+    slot_ids = fields.One2many(
+        comodel_name='exam.slot',
+        inverse_name='session_id',
+        string="Créneaux",
+    )
 
     @api.constrains('date_start', 'date_end')
     def _check_dates(self):

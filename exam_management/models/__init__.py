@@ -6,4 +6,6 @@ from . import exam_program
 from . import exam_level
 from . import exam_student_group
 from . import exam_session
+from . import exam_slot
 from . import exam_exam
+from . import exam_exam_room
