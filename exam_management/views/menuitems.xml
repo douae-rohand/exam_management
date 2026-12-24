@@ -17,4 +17,39 @@
         action="action_exam_invigilator"
         sequence="2"/>
 
+    <menuitem id="menu_exam_session"
+        name="Sessions"
+        parent="menu_exam_management_root"
+        action="action_exam_session"
+        sequence="3"/>
+
+    <menuitem id="menu_exam_exam"
+        name="Examens"
+        parent="menu_exam_management_root"
+        action="action_exam_exam"
+        sequence="4"/>
+
+    <menuitem id="menu_exam_student_group"
+        name="Groupes"
+        parent="menu_exam_management_root"
+        action="action_exam_student_group"
+        sequence="5"/>
+
+    <menuitem id="menu_exam_configuration"
+        name="Configuration"
+        parent="menu_exam_management_root"
+        sequence="90"/>
+
+    <menuitem id="menu_exam_program"
+        name="Filières"
+        parent="menu_exam_configuration"
+        action="action_exam_program"
+        sequence="1"/>
+
+    <menuitem id="menu_exam_level"
+        name="Niveaux"
+        parent="menu_exam_configuration"
+        action="action_exam_level"
+        sequence="2"/>
+
 </odoo>

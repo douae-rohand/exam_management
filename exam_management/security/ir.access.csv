@@ -3,3 +3,8 @@ access_exam_room_user,Salle d'examen : accès utilisateur,exam.room,base.group_u
 access_exam_room_unavailability_user,Indisponibilité de salle : accès utilisateur,exam.room.unavailability,base.group_user,crud,
 access_exam_invigilator_user,Surveillant : accès utilisateur,exam.invigilator,base.group_user,crud,
 access_exam_invigilator_unavailability_user,Indisponibilité de surveillant : accès utilisateur,exam.invigilator.unavailability,base.group_user,crud,
+access_exam_student_group_user,Groupe d'étudiants : accès utilisateur,exam.student.group,base.group_user,crud,
+access_exam_session_user,Session d'examens : accès utilisateur,exam.session,base.group_user,crud,
+access_exam_exam_user,Examen : accès utilisateur,exam.exam,base.group_user,crud,
+access_exam_program_user,Filière : accès utilisateur,exam.program,base.group_user,crud,
+access_exam_level_user,Niveau : accès utilisateur,exam.level,base.group_user,crud,

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_exam_exam_list" model="ir.ui.view">
+        <field name="name">exam.exam.list</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <list string="Examens" default_order="code">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="session_id"/>
+                <field name="level_id"/>
+                <field name="group_ids" widget="many2many_tags"/>
+                <field name="student_count"/>
+                <field name="duration" widget="float_time"/>
+                <field name="exam_type"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_exam_exam_form" model="ir.ui.view">
+        <field name="name">exam.exam.form</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <form string="Examen">
+                <sheet>
+                    <group>
+                        <group name="exam_main">
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="session_id"/>
+                            <field name="exam_type"/>
+                            <field name="responsible_id"/>
+                        </group>
+                        <group name="exam_details">
+                            <field name="program_id"/>
+                            <field name="level_id"/>
+                            <field name="semester"/>
+                            <field name="duration" widget="float_time"/>
+                            <field name="student_count"/>
+                        </group>
+                    </group>
+                    <group name="exam_groups">
+                        <field name="group_ids" widget="many2many_tags"
+                            domain="[('program_id', '=', program_id), ('level_id', '=', level_id)]"/>
+                    </group>
+                    <notebook>
+                        <page string="Consignes" name="instructions">
+                            <field name="instructions" placeholder="Consignes particulières..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_exam_exam_search" model="ir.ui.view">
+        <field name="name">exam.exam.search</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher un examen">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="session_id"/>
+                <field name="program_id"/>
+                <field name="level_id"/>
+                <field name="group_ids"/>
+                <field name="semester"/>
+                <separator/>
+                <filter string="Examen normal" name="type_normal" domain="[('exam_type', '=', 'normal')]"/>
+                <filter string="Rattrapage" name="type_resit" domain="[('exam_type', '=', 'resit')]"/>
+                <filter string="Contrôle" name="type_control" domain="[('exam_type', '=', 'control')]"/>
+                <separator/>
+                <group name="groupby">
+                    <filter string="Session" name="group_session" context="{'group_by': 'session_id'}"/>
+                    <filter string="Filière" name="group_program" context="{'group_by': 'program_id'}"/>
+                    <filter string="Niveau" name="group_level" context="{'group_by': 'level_id'}"/>
+                    <filter string="Semestre" name="group_semester" context="{'group_by': 'semester'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_exam" model="ir.actions.act_window">
+        <field name="name">Examens</field>
+        <field name="res_model">exam.exam</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_exam_exam_search"/>
+    </record>
+
+</odoo>

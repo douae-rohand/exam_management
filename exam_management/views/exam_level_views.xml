@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_exam_level_list" model="ir.ui.view">
+        <field name="name">exam.level.list</field>
+        <field name="model">exam.level</field>
+        <field name="arch" type="xml">
+            <list string="Niveaux" default_order="sequence">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_exam_level_form" model="ir.ui.view">
+        <field name="name">exam.level.form</field>
+        <field name="model">exam.level</field>
+        <field name="arch" type="xml">
+            <form string="Niveau">
+                <sheet>
+                    <group>
+                        <group name="level_details">
+                            <field name="name" placeholder="ex. GI3"/>
+                            <field name="sequence"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_exam_level_search" model="ir.ui.view">
+        <field name="name">exam.level.search</field>
+        <field name="model">exam.level</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher un niveau">
+                <field name="name"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_level" model="ir.actions.act_window">
+        <field name="name">Niveaux</field>
+        <field name="res_model">exam.level</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_exam_level_search"/>
+    </record>
+
+</odoo>

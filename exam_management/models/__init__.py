@@ -2,3 +2,8 @@ from . import exam_room
 from . import exam_room_unavailability
 from . import exam_invigilator
 from . import exam_invigilator_unavailability
+from . import exam_program
+from . import exam_level
+from . import exam_student_group
+from . import exam_session
+from . import exam_exam
