@@ -53,10 +53,10 @@ custom_addons/
 ## État d'avancement
 
 - [x] Étape 1 — Squelette du module (`__manifest__.py`, `__init__.py`)
-- [ ] Étape 2 — Modèles (`exam_room`, `exam_attendant`, `exam_exam`, `exam_session`)
-- [ ] Étape 3 — Vues, actions et menus
-- [ ] Étape 4 — Contraintes et détection des conflits
-- [ ] Étape 5 — Affectation assistée
+- [x] Étape 2 — Modèles (`exam_room`, `exam_attendant`, `exam_exam`, `exam_session`)
+- [x] Étape 3 — Vues, actions et menus
+- [x] Étape 4 — Contraintes et détection des conflits
+- [x] Étape 5 — Affectation assistée
 - [ ] Étape 6 — Emplois du temps et notifications
 
 ## Dépendances

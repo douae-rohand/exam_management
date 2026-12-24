@@ -65,6 +65,9 @@
                             </field>
                         </page>
                     </notebook>
+                    <group name="exam_anomalies" invisible="not anomalies">
+                        <field name="anomalies" readonly="1" nolabel="1"/>
+                    </group>
                 </sheet>
             </form>
         </field>

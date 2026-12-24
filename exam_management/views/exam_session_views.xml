@@ -46,6 +46,17 @@
                                 </list>
                             </field>
                         </page>
+                        <page string="Règles" name="rules">
+                            <group name="rules_params">
+                                <group name="rules_invigilators">
+                                    <field name="min_invigilators"/>
+                                    <field name="max_invigilators"/>
+                                </group>
+                                <group name="rules_rest">
+                                    <field name="rest_minutes"/>
+                                </group>
+                            </group>
+                        </page>
                     </notebook>
                 </sheet>
             </form>

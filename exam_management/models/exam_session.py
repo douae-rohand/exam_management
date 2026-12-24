@@ -19,6 +19,18 @@ class ExamSession(models.Model):
         inverse_name='session_id',
         string="Créneaux",
     )
+    min_invigilators = fields.Integer(
+        string="Surveillants minimum par salle",
+        default=1,
+    )
+    max_invigilators = fields.Integer(
+        string="Surveillants maximum par salle",
+        default=2,
+    )
+    rest_minutes = fields.Integer(
+        string="Repos minimum entre surveillances (minutes)",
+        default=0,
+    )
 
     @api.constrains('date_start', 'date_end')
     def _check_dates(self):

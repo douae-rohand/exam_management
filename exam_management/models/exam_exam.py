@@ -89,6 +89,11 @@ class ExamExam(models.Model):
         string="Salles",
         compute='_compute_room_names',
     )
+    anomalies = fields.Text(
+        string="Anomalies",
+        compute='_compute_anomalies',
+        store=True,
+    )
 
     _duration_positive = models.Constraint(
         'CHECK (duration > 0)',
@@ -136,3 +141,289 @@ class ExamExam(models.Model):
         for exam in self:
             if exam.slot_id and exam.date_end and exam.date_end > exam.slot_id.date_end:
                 raise ValidationError(_("La durée de l'examen dépasse la fin du créneau."))
+
+    # ------------------------------------------------------------------
+    # Outils réutilisables (également utilisés par l'affectation automatique)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _periods_overlap(self, start_a, end_a, start_b, end_b):
+        """Deux périodes se chevauchent si début_A < fin_B et début_B < fin_A."""
+        if not (start_a and end_a and start_b and end_b):
+            return False
+        return start_a < end_b and start_b < end_a
+
+    def _get_exam_interval(self):
+        """Retourne la période (date_start, date_end) de l'examen."""
+        self.ensure_one()
+        return self.date_start, self.date_end
+
+    def _get_local_day(self, timestamp):
+        """Retourne le jour (date) de timestamp dans le fuseau horaire de l'utilisateur."""
+        self.ensure_one()
+        return fields.Datetime.context_timestamp(self, timestamp).date()
+
+    def _get_invigilators(self):
+        """Retourne tous les surveillants affectés à l'examen (toutes salles)."""
+        self.ensure_one()
+        return self.room_line_ids.mapped('invigilator_ids')
+
+    def _rest_gap(self, other_start, other_end):
+        """Minutes séparant cet examen d'un autre ; 0 si chevauchement, None si non planifié."""
+        self.ensure_one()
+        if not (other_start and other_end):
+            return None
+        if other_start >= self.date_end:
+            delta = other_start - self.date_end
+        elif self.date_start >= other_end:
+            delta = self.date_start - other_end
+        else:
+            return 0
+        return delta.total_seconds() / 60.0
+
+    def _find_room_conflicts(self):
+        """Lignes de salle (d'autres examens) qui occupent la même salle sur un créneau chevauchant."""
+        self.ensure_one()
+        conflicts = self.env['exam.exam.room']
+        for line in self.room_line_ids:
+            conflicts |= self.env['exam.exam.room'].search([
+                ('room_id', '=', line.room_id.id),
+                ('exam_id', '!=', self.id),
+                ('exam_id.date_start', '<', self.date_end),
+                ('exam_id.date_end', '>', self.date_start),
+            ])
+        return conflicts
+
+    def _find_invigilator_conflicts(self, invigilator):
+        """Lignes de salle (d'autres examens) qui occupent ce surveillant sur un créneau chevauchant."""
+        self.ensure_one()
+        return self.env['exam.exam.room'].search([
+            ('invigilator_ids', 'in', invigilator.ids),
+            ('exam_id', '!=', self.id),
+            ('exam_id.date_start', '<', self.date_end),
+            ('exam_id.date_end', '>', self.date_start),
+        ])
+
+    def _find_group_conflicts(self):
+        """Autres examens partageant un groupe avec celui-ci sur un créneau chevauchant."""
+        self.ensure_one()
+        return self.env['exam.exam'].search([
+            ('id', '!=', self.id),
+            ('group_ids', 'in', self.group_ids.ids),
+            ('date_start', '<', self.date_end),
+            ('date_end', '>', self.date_start),
+        ])
+
+    # ------------------------------------------------------------------
+    # Avertissements (non bloquants)
+    # ------------------------------------------------------------------
+
+    @api.depends(
+        'slot_id', 'date_start', 'date_end', 'student_count',
+        'room_line_ids', 'room_line_ids.student_count',
+        'room_line_ids.room_id', 'room_line_ids.room_id.state',
+        'room_line_ids.room_id.unavailability_ids',
+        'room_line_ids.room_id.unavailability_ids.date_start',
+        'room_line_ids.room_id.unavailability_ids.date_end',
+        'room_line_ids.invigilator_ids', 'room_line_ids.invigilator_ids.active',
+        'room_line_ids.invigilator_ids.unavailability_ids',
+        'room_line_ids.invigilator_ids.unavailability_ids.date_start',
+        'room_line_ids.invigilator_ids.unavailability_ids.date_end',
+        'session_id.min_invigilators',
+    )
+    def _compute_anomalies(self):
+        for exam in self:
+            messages = []
+            if not exam.slot_id:
+                messages.append(_("Créneau manquant : aucun créneau n'est défini pour cet examen."))
+            placed = sum(exam.room_line_ids.mapped('student_count'))
+            if placed < exam.student_count:
+                messages.append(_("%s étudiant(s) non placé(s) dans une salle.",
+                                  exam.student_count - placed))
+            min_invigilators = exam.session_id.min_invigilators or 0
+            for line in exam.room_line_ids:
+                room = line.room_id
+                if room.state == 'unavailable':
+                    messages.append(_("La salle « %s » est indisponible.", room.name))
+                elif room.unavailability_ids.filtered(lambda u: exam._periods_overlap(
+                        u.date_start, u.date_end, exam.date_start, exam.date_end)):
+                    messages.append(_(
+                        "La salle « %s » est en période d'indisponibilité sur ce créneau.", room.name))
+                if min_invigilators and len(line.invigilator_ids) < min_invigilators:
+                    messages.append(_(
+                        "La salle « %s » n'a pas assez de surveillants (%s/%s).",
+                        room.name, len(line.invigilator_ids), min_invigilators,
+                    ))
+            for invigilator in exam._get_invigilators():
+                if not invigilator.active:
+                    messages.append(_("Le surveillant « %s » est archivé.", invigilator.display_name))
+                elif invigilator.unavailability_ids.filtered(lambda u: exam._periods_overlap(
+                        u.date_start, u.date_end, exam.date_start, exam.date_end)):
+                    messages.append(_(
+                        "Le surveillant « %s » est en période d'indisponibilité sur ce créneau.",
+                        invigilator.display_name,
+                    ))
+            exam.anomalies = "\n".join(messages)
+
+    # ------------------------------------------------------------------
+    # Contrôles bloquants (déclenchés à la modification de l'examen)
+    # ------------------------------------------------------------------
+
+    @api.constrains('slot_id', 'duration', 'group_ids', 'program_id', 'level_id')
+    def _check_conflicts(self):
+        for exam in self:
+            exam._check_room_conflicts()
+            exam._check_invigilator_conflicts()
+            exam._check_group_conflicts()
+            exam._check_room_capacity()
+            exam._check_total_student_count()
+            exam._check_rooms_available()
+            exam._check_invigilators_available()
+            exam._check_invigilators_max_per_day()
+            exam._check_invigilators_max_per_session()
+            exam._check_invigilators_rest_time()
+            exam._check_invigilators_count()
+
+    def _check_room_conflicts(self):
+        self.ensure_one()
+        conflicts = self._find_room_conflicts()
+        if conflicts:
+            raise ValidationError(_(
+                "Conflit de salle : %s est déjà occupée par l'examen « %s » sur ce créneau.",
+                ", ".join(conflicts.mapped('room_id.name')),
+                ", ".join(conflicts.mapped('exam_id.name')),
+            ))
+
+    def _check_invigilator_conflicts(self):
+        self.ensure_one()
+        for line in self.room_line_ids:
+            for invigilator in line.invigilator_ids:
+                same_exam = self.room_line_ids.filtered(
+                    lambda l: l.id != line.id and invigilator in l.invigilator_ids)
+                if same_exam:
+                    raise ValidationError(_(
+                        "Le surveillant « %s » est affecté à deux salles du même examen (%s).",
+                        invigilator.display_name,
+                        ", ".join(same_exam.mapped('room_id.name')),
+                    ))
+                conflicts = self._find_invigilator_conflicts(invigilator)
+                if conflicts:
+                    raise ValidationError(_(
+                        "Le surveillant « %s » surveille déjà l'examen « %s » sur ce créneau.",
+                        invigilator.display_name,
+                        ", ".join(conflicts.mapped('exam_id.name')),
+                    ))
+
+    def _check_group_conflicts(self):
+        self.ensure_one()
+        conflicts = self._find_group_conflicts()
+        if conflicts:
+            raise ValidationError(_(
+                "Conflit de groupe : l'examen « %s » se déroule sur le même créneau que « %s ».",
+                self.name, ", ".join(conflicts.mapped('name')),
+            ))
+
+    def _check_room_capacity(self):
+        self.ensure_one()
+        for line in self.room_line_ids:
+            if line.student_count and line.student_count > line.room_id.capacity:
+                raise ValidationError(_(
+                    "La salle « %s » (capacité %s) ne peut pas accueillir %s étudiants.",
+                    line.room_id.name, line.room_id.capacity, line.student_count,
+                ))
+
+    def _check_total_student_count(self):
+        self.ensure_one()
+        total = sum(self.room_line_ids.mapped('student_count'))
+        if total > self.student_count:
+            raise ValidationError(_(
+                "Le total des étudiants affectés (%s) dépasse l'effectif de l'examen « %s » (%s).",
+                total, self.name, self.student_count,
+            ))
+
+    def _check_rooms_available(self):
+        self.ensure_one()
+        for line in self.room_line_ids:
+            room = line.room_id
+            if room.state == 'unavailable':
+                raise ValidationError(_("La salle « %s » est indisponible.", room.name))
+            blocked = room.unavailability_ids.filtered(lambda u: self._periods_overlap(
+                u.date_start, u.date_end, self.date_start, self.date_end))
+            if blocked:
+                raise ValidationError(_(
+                    "La salle « %s » est en période d'indisponibilité sur ce créneau.", room.name,
+                ))
+
+    def _check_invigilators_available(self):
+        self.ensure_one()
+        for invigilator in self._get_invigilators():
+            if not invigilator.active:
+                raise ValidationError(_("Le surveillant « %s » est archivé.", invigilator.display_name))
+            blocked = invigilator.unavailability_ids.filtered(lambda u: self._periods_overlap(
+                u.date_start, u.date_end, self.date_start, self.date_end))
+            if blocked:
+                raise ValidationError(_(
+                    "Le surveillant « %s » est en période d'indisponibilité sur ce créneau.",
+                    invigilator.display_name,
+                ))
+
+    def _get_invigilator_supervisions(self, invigilator, same_session=True):
+        """Autres surveillances du surveillant (restreintes à la session si demandé)."""
+        self.ensure_one()
+        domain = [
+            ('invigilator_ids', 'in', invigilator.ids),
+            ('exam_id', '!=', self.id),
+        ]
+        if same_session:
+            domain.append(('exam_id.session_id', '=', self.session_id.id))
+        return self.env['exam.exam.room'].search(domain)
+
+    def _check_invigilators_max_per_day(self):
+        self.ensure_one()
+        day = self._get_local_day(self.date_start)
+        for invigilator in self._get_invigilators():
+            others = self._get_invigilator_supervisions(invigilator, same_session=False).filtered(
+                lambda l: l.exam_id.date_start
+                and self._get_local_day(l.exam_id.date_start) == day)
+            if len(others) + 1 > invigilator.max_per_day:
+                raise ValidationError(_(
+                    "Le surveillant « %s » dépasse son maximum de %s surveillance(s) par jour.",
+                    invigilator.display_name, invigilator.max_per_day,
+                ))
+
+    def _check_invigilators_max_per_session(self):
+        self.ensure_one()
+        for invigilator in self._get_invigilators():
+            others = self._get_invigilator_supervisions(invigilator)
+            if len(others) + 1 > invigilator.max_per_session:
+                raise ValidationError(_(
+                    "Le surveillant « %s » dépasse son maximum de %s surveillance(s) par session.",
+                    invigilator.display_name, invigilator.max_per_session,
+                ))
+
+    def _check_invigilators_rest_time(self):
+        self.ensure_one()
+        rest = self.session_id.rest_minutes or 0
+        if rest <= 0:
+            return
+        for invigilator in self._get_invigilators():
+            for other in self._get_invigilator_supervisions(invigilator):
+                gap = self._rest_gap(other.exam_id.date_start, other.exam_id.date_end)
+                if gap is not None and 0 < gap < rest:
+                    raise ValidationError(_(
+                        "Repos insuffisant pour le surveillant « %s » : %s min entre deux "
+                        "surveillances alors que %s min sont requis.",
+                        invigilator.display_name, int(gap), rest,
+                    ))
+
+    def _check_invigilators_count(self):
+        self.ensure_one()
+        max_invigilators = self.session_id.max_invigilators or 0
+        if max_invigilators <= 0:
+            return
+        for line in self.room_line_ids:
+            if len(line.invigilator_ids) > max_invigilators:
+                raise ValidationError(_(
+                    "Trop de surveillants dans la salle « %s » : %s affecté(s), maximum %s.",
+                    line.room_id.name, len(line.invigilator_ids), max_invigilators,
+                ))

@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ExamExamRoom(models.Model):
@@ -36,3 +36,22 @@ class ExamExamRoom(models.Model):
         'CHECK (student_count > 0)',
         "Le nombre d'étudiants affectés doit être supérieur à 0.",
     )
+
+    @api.onchange('room_id')
+    def _onchange_room_id(self):
+        """Préremplit le nombre d'étudiants affectés : minimum entre la capacité
+        de la salle et le nombre d'étudiants restant à placer dans l'examen."""
+        for line in self:
+            if not line.room_id or not line.exam_id:
+                continue
+            exam = line.exam_id
+            placed_elsewhere = sum(exam.room_line_ids.mapped('student_count')) - (line.student_count or 0)
+            remaining = exam.student_count - placed_elsewhere
+            if remaining > 0:
+                line.student_count = min(line.room_id.capacity, remaining)
+
+    @api.constrains('room_id', 'student_count', 'invigilator_ids')
+    def _check_exam_conflicts(self):
+        for line in self:
+            if line.exam_id:
+                line.exam_id._check_conflicts()

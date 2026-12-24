@@ -1,6 +1,6 @@
 {
     'name': "Gestion des examens",
-    'summary': "Module de gestion des examens (squelette).",
+    'summary': "Planification et gestion des examens (salles, surveillants, conflits).",
     'author': "Projet GI3",
     'license': 'LGPL-3',
     'category': 'Education',

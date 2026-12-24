@@ -43,3 +43,11 @@ class ExamSlot(models.Model):
                 if slot.date_start.date() < slot.session_id.date_start \
                         or slot.date_end.date() > slot.session_id.date_end:
                     raise ValidationError(_("Le créneau doit être compris dans les dates de la session."))
+
+    @api.constrains('date_start', 'date_end')
+    def _check_exam_conflicts(self):
+        """Une modification du créneau revalide les conflits des examens concernés."""
+        exams = self.env['exam.exam'].search([('slot_id', 'in', self.ids)])
+        if exams:
+            exams.invalidate_recordset(['date_start', 'date_end'], flush=False)
+            exams._check_conflicts()
