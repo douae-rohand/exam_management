@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ===================== Planning général ===================== -->
+    <template id="report_planning_general">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout" t-lang="'fr_FR'">
+                    <div class="page">
+                        <h2 class="mb-3">Planning général</h2>
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <strong>Session :</strong>
+                                <span t-out="doc.name"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Période :</strong>
+                                <span t-out="doc.date_start"/> →
+                                <span t-out="doc.date_end"/>
+                            </div>
+                        </div>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Horaire</th>
+                                    <th>Examen</th>
+                                    <th>Groupes</th>
+                                    <th>Salle</th>
+                                    <th>Surveillants</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="planning_rows.get(doc.id, [])" t-as="row">
+                                    <tr>
+                                        <td><span t-out="row['date']"/></td>
+                                        <td><span t-out="row['time']"/></td>
+                                        <td><span t-out="row['exam']"/></td>
+                                        <td><span t-out="row['groups']"/></td>
+                                        <td><span t-out="row['rooms']"/></td>
+                                        <td><span t-out="row['invigilators']"/></td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                        <p t-if="not planning_rows.get(doc.id)">
+                            Aucun examen planifié pour cette session.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================= Plannings individuels ================= -->
+    <template id="report_individual_plannings">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-foreach="invigilator_pages.get(doc.id, [])" t-as="page">
+                    <t t-call="web.external_layout" t-lang="'fr_FR'">
+                        <div class="page">
+                            <h2 class="mb-3">Planning individuel</h2>
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <strong>Surveillant :</strong>
+                                    <span t-out="page['invigilator'].display_name"/>
+                                </div>
+                                <div class="col-6">
+                                    <strong>Session :</strong>
+                                    <span t-out="doc.name"/>
+                                </div>
+                            </div>
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Horaire</th>
+                                        <th>Examen</th>
+                                        <th>Salle</th>
+                                        <th>Consignes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="page['rows']" t-as="row">
+                                        <tr>
+                                            <td><span t-out="row['date']"/></td>
+                                            <td><span t-out="row['time']"/></td>
+                                            <td><span t-out="row['exam']"/></td>
+                                            <td><span t-out="row['room']"/></td>
+                                            <td><span t-out="row['instructions']"/></td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                            <p t-if="not page['rows']">
+                                Aucune surveillance pour ce surveillant.
+                            </p>
+                        </div>
+                    </t>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- ===================== Mon planning ===================== -->
+    <template id="report_my_planning">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout" t-lang="'fr_FR'">
+                    <div class="page">
+                        <h2 class="mb-3">Mon planning</h2>
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <strong>Surveillant :</strong>
+                                <span t-out="doc.display_name"/>
+                            </div>
+                        </div>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Horaire</th>
+                                    <th>Examen</th>
+                                    <th>Salle</th>
+                                    <th>Consignes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="my_planning_rows.get(doc.id, [])" t-as="row">
+                                    <tr>
+                                        <td><span t-out="row['date']"/></td>
+                                        <td><span t-out="row['time']"/></td>
+                                        <td><span t-out="row['exam']"/></td>
+                                        <td><span t-out="row['room']"/></td>
+                                        <td><span t-out="row['instructions']"/></td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                        <p t-if="not my_planning_rows.get(doc.id)">
+                            Aucune surveillance dans une session validée.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>

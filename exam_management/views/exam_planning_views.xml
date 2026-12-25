@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Formulaire compact et en lecture seule, affiché au clic dans le calendrier :
+         intitulé, horaires, groupes, salles, surveillants et état de la session. -->
+    <record id="view_exam_exam_planning_form" model="ir.ui.view">
+        <field name="name">exam.exam.planning.form</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <form string="Examen" create="false" edit="false">
+                <sheet>
+                    <group>
+                        <group name="planning_identity">
+                            <field name="name" readonly="1"/>
+                            <field name="code" readonly="1"/>
+                            <field name="session_id" readonly="1"/>
+                            <field name="program_id" readonly="1"/>
+                            <field name="level_id" readonly="1"/>
+                            <field name="group_ids" widget="many2many_tags" readonly="1"/>
+                        </group>
+                        <group name="planning_schedule">
+                            <field name="date_start" readonly="1"/>
+                            <field name="date_end" readonly="1"/>
+                            <field name="session_state" readonly="1"/>
+                            <field name="student_count" readonly="1"/>
+                        </group>
+                    </group>
+                    <field name="room_line_ids" readonly="1">
+                        <list>
+                            <field name="room_id"/>
+                            <field name="student_count"/>
+                            <field name="invigilator_ids" widget="many2many_tags"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Vue calendrier : semaine et mois, couleur par filière.
+         Pas de création ni de glisser-déposer : les horaires viennent du créneau. -->
+    <record id="view_exam_exam_calendar" model="ir.ui.view">
+        <field name="name">exam.exam.calendar</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <calendar string="Planning des examens"
+                date_start="date_start"
+                date_stop="date_end"
+                mode="month"
+                scales="week,month"
+                color="program_id"
+                create="false"
+                edit="false"
+                event_open_popup="true"
+                form_view_id="%(exam_management.view_exam_exam_planning_form)d">
+                <field name="name"/>
+                <field name="session_id"/>
+                <field name="program_id"/>
+                <field name="session_state"/>
+                <field name="group_ids" widget="many2many_tags"/>
+                <field name="room_names"/>
+            </calendar>
+        </field>
+    </record>
+
+    <!-- Liste « Planning ». -->
+    <record id="view_exam_exam_planning_list" model="ir.ui.view">
+        <field name="name">exam.exam.planning.list</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <list string="Planning" default_order="date_start">
+                <field name="planning_date"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="name"/>
+                <field name="group_ids" widget="many2many_tags"/>
+                <field name="room_names"/>
+                <field name="invigilator_ids" widget="many2many_tags"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Recherche et filtres du planning. -->
+    <record id="view_exam_exam_planning_search" model="ir.ui.view">
+        <field name="name">exam.exam.planning.search</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher dans le planning">
+                <field name="name"/>
+                <field name="session_id"/>
+                <field name="program_id"/>
+                <field name="level_id"/>
+                <field name="group_ids"/>
+                <field name="room_ids"/>
+                <field name="invigilator_ids"/>
+                <field name="date_start"/>
+                <separator/>
+                <filter string="Sessions validées" name="validated"
+                    domain="[('session_state', '=', 'validated')]"/>
+                <separator/>
+                <!-- Regroupements : uniquement des champs groupables en SQL
+                     (many2one ou many2many stockés). room_ids / invigilator_ids
+                     sont calculés non stockés : ils ne servent qu'à filtrer. -->
+                <group name="groupby">
+                    <filter string="Session" name="group_session" context="{'group_by': 'session_id'}"/>
+                    <filter string="Filière" name="group_program" context="{'group_by': 'program_id'}"/>
+                    <filter string="Niveau" name="group_level" context="{'group_by': 'level_id'}"/>
+                    <filter string="Groupe" name="group_groups" context="{'group_by': 'group_ids'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_planning" model="ir.actions.act_window">
+        <field name="name">Planning</field>
+        <field name="res_model">exam.exam</field>
+        <field name="view_mode">list,calendar,form</field>
+        <field name="view_id" ref="view_exam_exam_planning_list"/>
+        <field name="search_view_id" ref="view_exam_exam_planning_search"/>
+    </record>
+
+</odoo>

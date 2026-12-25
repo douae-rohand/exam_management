@@ -35,6 +35,12 @@
         action="action_exam_student_group"
         sequence="5"/>
 
+    <menuitem id="menu_exam_planning"
+        name="Planning"
+        parent="menu_exam_management_root"
+        action="action_exam_planning"
+        sequence="6"/>
+
     <menuitem id="menu_exam_configuration"
         name="Configuration"
         parent="menu_exam_management_root"

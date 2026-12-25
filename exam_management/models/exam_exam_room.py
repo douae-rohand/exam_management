@@ -96,6 +96,8 @@ class ExamExamRoom(models.Model):
                 ", ".join(line.invigilator_ids.mapped('display_name')) or _("aucun"),
             ))
             line._remember_invigilators(line.invigilator_ids)
+        if not self.env.context.get('exam_planning_write'):
+            lines.exam_id._check_validated_planning_complete()
         return lines
 
     def write(self, vals):
@@ -109,11 +111,14 @@ class ExamExamRoom(models.Model):
         for line in self:
             old_room, old_count, old_invigilators = snapshots[line.id]
             line._log_change(old_room, old_count, old_invigilators)
+        if not self.env.context.get('exam_planning_write'):
+            self.exam_id._check_validated_planning_complete()
         return result
 
     def unlink(self):
         if self._is_locked():
             self._raise_locked()
+        exams = self.exam_id
         snapshots = [(line.exam_id, line.room_id.name, line.invigilator_ids) for line in self]
         result = super().unlink()
         for exam, room_name, invigilators in snapshots:
@@ -121,6 +126,8 @@ class ExamExamRoom(models.Model):
             if invigilators:
                 exam.notify_invigilator_ids = [
                     Command.link(invigilator.id) for invigilator in invigilators]
+        if not self.env.context.get('exam_planning_write'):
+            exams._check_validated_planning_complete()
         return result
 
     def _log_change(self, old_room, old_count, old_invigilators):

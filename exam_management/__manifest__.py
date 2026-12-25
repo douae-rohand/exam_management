@@ -9,6 +9,8 @@
     'data': [
         'security/exam_security.xml',
         'security/ir.access.csv',
+        'report/planning_reports.xml',
+        'report/planning_templates.xml',
         'views/exam_room_views.xml',
         'views/exam_invigilator_views.xml',
         'views/exam_program_views.xml',
@@ -16,6 +18,7 @@
         'views/exam_student_group_views.xml',
         'views/exam_session_views.xml',
         'views/exam_exam_views.xml',
+        'views/exam_planning_views.xml',
         'views/menuitems.xml',
     ],
     'assets': {

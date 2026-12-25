@@ -27,3 +27,13 @@ class ExamStudentGroup(models.Model):
         'CHECK (student_count > 0)',
         "L'effectif du groupe doit être supérieur à 0.",
     )
+
+    def write(self, vals):
+        result = super().write(vals)
+        # Un changement d'effectif modifie l'effectif des examens liés : un examen
+        # validé qui n'a plus assez de places devient incomplet.
+        if 'student_count' in vals:
+            self.env['exam.exam'].search([
+                ('group_ids', 'in', self.ids),
+            ])._check_validated_planning_complete()
+        return result

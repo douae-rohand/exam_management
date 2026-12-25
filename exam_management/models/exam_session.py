@@ -81,7 +81,11 @@ class ExamSession(models.Model):
                 and self.filtered(lambda session: session.state == 'validated'):
             raise AccessError(_(
                 "La session est validée : seul le responsable des examens peut la modifier."))
-        return super().write(vals)
+        result = super().write(vals)
+        # Augmenter le minimum de surveillants peut rendre un examen validé incomplet.
+        if 'min_invigilators' in vals:
+            self.exam_ids._check_validated_planning_complete()
+        return result
 
     def unlink(self):
         if self.filtered(lambda session: session.state == 'validated'):

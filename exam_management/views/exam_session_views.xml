@@ -37,6 +37,10 @@
                         string="Annuler la proposition"
                         invisible="state == 'validated'"
                         confirm="Retirer toutes les affectations proposées automatiquement ?"/>
+                    <button name="%(exam_management.action_report_planning_general)d" type="action"
+                        string="Planning général"/>
+                    <button name="%(exam_management.action_report_individual_plannings)d" type="action"
+                        string="Plannings individuels"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,validated"/>
                 </header>
                 <sheet>

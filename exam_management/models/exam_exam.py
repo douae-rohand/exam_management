@@ -121,6 +121,25 @@ class ExamExam(models.Model):
         compute='_compute_anomalies',
         store=True,
     )
+    # Champs d'affichage et de filtrage pour le planning (étape 7B).
+    # planning_date n'est PAS stocké : c'est la date locale, qui dépend du
+    # fuseau horaire de l'utilisateur et ne doit donc pas être figée en base.
+    planning_date = fields.Date(
+        string="Date",
+        compute='_compute_planning_date',
+    )
+    room_ids = fields.Many2many(
+        comodel_name='exam.room',
+        string="Salles (filtre)",
+        compute='_compute_room_ids',
+        search='_search_room_ids',
+    )
+    invigilator_ids = fields.Many2many(
+        comodel_name='exam.invigilator',
+        string="Surveillants",
+        compute='_compute_invigilator_ids',
+        search='_search_invigilator_ids',
+    )
 
     _duration_positive = models.Constraint(
         'CHECK (duration > 0)',
@@ -141,6 +160,30 @@ class ExamExam(models.Model):
     def _compute_room_names(self):
         for exam in self:
             exam.room_names = ", ".join(exam.room_line_ids.mapped('room_id.name'))
+
+    @api.depends('date_start')
+    def _compute_planning_date(self):
+        for exam in self:
+            exam.planning_date = (
+                fields.Datetime.context_timestamp(exam, exam.date_start).date()
+                if exam.date_start else False
+            )
+
+    @api.depends('room_line_ids.room_id')
+    def _compute_room_ids(self):
+        for exam in self:
+            exam.room_ids = exam.room_line_ids.mapped('room_id')
+
+    @api.depends('room_line_ids.invigilator_ids')
+    def _compute_invigilator_ids(self):
+        for exam in self:
+            exam.invigilator_ids = exam._get_invigilators()
+
+    def _search_room_ids(self, operator, value):
+        return [('room_line_ids.room_id', operator, value)]
+
+    def _search_invigilator_ids(self, operator, value):
+        return [('room_line_ids.invigilator_ids', operator, value)]
 
     @api.depends('group_ids', 'group_ids.student_count')
     def _compute_student_count(self):
@@ -192,14 +235,20 @@ class ExamExam(models.Model):
 
     def write(self, vals):
         planning_change = bool(set(vals) & self._PLANNING_FIELDS)
+        room_change = 'room_line_ids' in vals
         if planning_change \
                 and not self.env.user.has_group('exam_management.group_exam_manager') \
                 and self.filtered(lambda exam: exam.session_id.state == 'validated'):
             raise AccessError(_(
                 "La session est validée : seul le responsable des examens peut modifier le planning."))
-        result = super().write(vals)
+        # Le drapeau « exam_planning_write » neutralise les contrôles de niveau
+        # ligne (exam.exam.room) pendant l'écriture : ils verraient un état
+        # intermédiaire. Le contrôle, sur l'état final, est fait ici, après coup.
+        result = super(ExamExam, self.with_context(exam_planning_write=True)).write(vals)
         if planning_change:
             self._remember_invigilators()
+        if planning_change or room_change:
+            self._check_validated_planning_complete()
         return result
 
     def _remember_invigilators(self):
@@ -209,6 +258,34 @@ class ExamExam(models.Model):
             if invigilators:
                 exam.notify_invigilator_ids = [
                     Command.link(invigilator.id) for invigilator in invigilators]
+
+    def _is_planning_incomplete(self):
+        """Vrai si l'état final de l'examen n'est plus un planning complet."""
+        self.ensure_one()
+        if not self.slot_id or not self.room_line_ids:
+            return True
+        placed = sum(self.room_line_ids.mapped('student_count'))
+        if placed < self.student_count:
+            return True
+        min_invigilators = self.session_id.min_invigilators or 0
+        if min_invigilators and self.room_line_ids.filtered(
+                lambda line: len(line.invigilator_ids) < min_invigilators):
+            return True
+        return False
+
+    def _check_validated_planning_complete(self):
+        """Refuse de rendre incomplet un examen appartenant à une session validée.
+
+        Contrôle sur l'état final : remplacer une salle, un surveillant ou un
+        créneau reste autorisé ; seule la suppression d'une planification est bloquée.
+        Les indisponibilités (salle/surveillant) ne passent pas par ce contrôle et
+        restent donc toujours saisissables.
+        """
+        for exam in self:
+            if exam.session_id.state == 'validated' and exam._is_planning_incomplete():
+                raise UserError(_(
+                    "Planning validé incomplet. Remettez la session en brouillon "
+                    "pour retirer une planification."))
 
     # ------------------------------------------------------------------
     # Outils réutilisables (également utilisés par l'affectation automatique)
@@ -235,6 +312,34 @@ class ExamExam(models.Model):
         """Retourne tous les surveillants affectés à l'examen (toutes salles)."""
         self.ensure_one()
         return self.room_line_ids.mapped('invigilator_ids')
+
+    # ------------------------------------------------------------------
+    # Libellés pour le calendrier et les rapports (étape 7B)
+    # ------------------------------------------------------------------
+
+    def _planning_date_label(self):
+        """Date locale (fuseau utilisateur), format jj/mm/aaaa."""
+        self.ensure_one()
+        if not self.date_start:
+            return ""
+        return fields.Datetime.context_timestamp(self, self.date_start).strftime('%d/%m/%Y')
+
+    def _planning_time_label(self):
+        """Plage horaire locale (fuseau utilisateur), format HH:MM - HH:MM."""
+        self.ensure_one()
+        if not self.date_start or not self.date_end:
+            return ""
+        start = fields.Datetime.context_timestamp(self, self.date_start)
+        end = fields.Datetime.context_timestamp(self, self.date_end)
+        return "%s - %s" % (start.strftime('%H:%M'), end.strftime('%H:%M'))
+
+    def _groups_label(self):
+        self.ensure_one()
+        return ", ".join(self.group_ids.mapped('name'))
+
+    def _invigilators_label(self):
+        self.ensure_one()
+        return ", ".join(self._get_invigilators().mapped('display_name'))
 
     @api.model
     def _rest_gap_between(self, start_a, end_a, start_b, end_b):
