@@ -1,10 +1,12 @@
-from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo import _, api, Command, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class ExamSlot(models.Model):
     _name = 'exam.slot'
     _description = "Créneau"
+
+    _WATCHED_FIELDS = {'date_start', 'date_end'}
 
     session_id = fields.Many2one(
         comodel_name='exam.session',
@@ -51,3 +53,55 @@ class ExamSlot(models.Model):
         if exams:
             exams.invalidate_recordset(['date_start', 'date_end'], flush=False)
             exams._check_conflicts()
+
+    # ------------------------------------------------------------------
+    # Verrou et traçabilité du planning
+    # ------------------------------------------------------------------
+
+    def write(self, vals):
+        if set(vals) & self._WATCHED_FIELDS \
+                and not self.env.user.has_group('exam_management.group_exam_manager') \
+                and self.filtered(lambda slot: slot.session_id.state == 'validated'):
+            raise AccessError(_(
+                "La session est validée : seul le responsable des examens peut modifier le planning."))
+        snapshots = {slot.id: (slot.date_start, slot.date_end) for slot in self}
+        result = super().write(vals)
+        for slot in self:
+            old_start, old_end = snapshots[slot.id]
+            if (slot.date_start, slot.date_end) != (old_start, old_end):
+                slot._log_schedule_change(old_start, old_end)
+        return result
+
+    def unlink(self):
+        used = self.filtered(
+            lambda slot: slot.session_id.state == 'validated'
+            and self.env['exam.exam'].search_count([('slot_id', '=', slot.id)]))
+        if used:
+            raise UserError(_(
+                "Impossible de supprimer un créneau utilisé dans une session validée."))
+        return super().unlink()
+
+    def _log_schedule_change(self, old_start, old_end):
+        """Note le changement d'horaire sur le chatter des examens concernés."""
+        self.ensure_one()
+        exams = self.env['exam.exam'].search([('slot_id', '=', self.id)])
+        if not exams:
+            return
+        message = _("Horaire du créneau modifié : %s → %s.",
+                    self._format_period(old_start, old_end),
+                    self._format_period(self.date_start, self.date_end))
+        for exam in exams:
+            exam.message_post(body=message)
+            invigilators = exam._get_invigilators()
+            if invigilators:
+                exam.notify_invigilator_ids = [
+                    Command.link(invigilator.id) for invigilator in invigilators]
+
+    def _format_period(self, start, end):
+        self.ensure_one()
+        if not (start and end):
+            return _("(vide)")
+        return "%s - %s" % (
+            fields.Datetime.context_timestamp(self, start).strftime('%d/%m/%Y %H:%M'),
+            fields.Datetime.context_timestamp(self, end).strftime('%d/%m/%Y %H:%M'),
+        )

@@ -1,12 +1,15 @@
 from datetime import timedelta
 
-from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo import _, api, Command, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class ExamExam(models.Model):
     _name = 'exam.exam'
+    _inherit = ['mail.thread']
     _description = "Examen"
+
+    _PLANNING_FIELDS = {'slot_id', 'duration', 'group_ids', 'session_id'}
 
     name = fields.Char(string="Intitulé", required=True)
     code = fields.Char(string="Code", required=True)
@@ -14,10 +17,16 @@ class ExamExam(models.Model):
         comodel_name='exam.session',
         string="Session",
         required=True,
+        tracking=True,
+    )
+    session_state = fields.Selection(
+        related='session_id.state',
+        string="État de la session",
     )
     slot_id = fields.Many2one(
         comodel_name='exam.slot',
         string="Créneau",
+        tracking=True,
     )
     program_id = fields.Many2one(
         comodel_name='exam.program',
@@ -48,13 +57,14 @@ class ExamExam(models.Model):
     group_ids = fields.Many2many(
         comodel_name='exam.student.group',
         string="Groupes",
+        tracking=True,
     )
     student_count = fields.Integer(
         string="Effectif",
         compute='_compute_student_count',
         store=True,
     )
-    duration = fields.Float(string="Durée")
+    duration = fields.Float(string="Durée", tracking=True)
     date_start = fields.Datetime(
         string="Début",
         compute='_compute_dates',
@@ -99,6 +109,13 @@ class ExamExam(models.Model):
         string="Type de salle requis",
     )
     is_auto_proposed = fields.Boolean(string="Proposé automatiquement")
+    notify_invigilator_ids = fields.Many2many(
+        comodel_name='exam.invigilator',
+        relation='exam_exam_notify_invigilator_rel',
+        column1='exam_id',
+        column2='invigilator_id',
+        string="Surveillants à notifier",
+    )
     anomalies = fields.Text(
         string="Anomalies",
         compute='_compute_anomalies',
@@ -151,6 +168,47 @@ class ExamExam(models.Model):
         for exam in self:
             if exam.slot_id and exam.date_end and exam.date_end > exam.slot_id.date_end:
                 raise ValidationError(_("La durée de l'examen dépasse la fin du créneau."))
+
+    # ------------------------------------------------------------------
+    # Verrou et traçabilité du planning
+    # ------------------------------------------------------------------
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            session_id = vals.get('session_id')
+            if session_id and self.env['exam.session'].browse(session_id).state == 'validated':
+                raise UserError(_(
+                    "Impossible d'ajouter un examen à une session validée. "
+                    "Remettez d'abord la session en brouillon."))
+        return super().create(vals_list)
+
+    def unlink(self):
+        if self.filtered(lambda exam: exam.session_id.state == 'validated'):
+            raise UserError(_(
+                "Impossible de supprimer un examen d'une session validée. "
+                "Remettez d'abord la session en brouillon."))
+        return super().unlink()
+
+    def write(self, vals):
+        planning_change = bool(set(vals) & self._PLANNING_FIELDS)
+        if planning_change \
+                and not self.env.user.has_group('exam_management.group_exam_manager') \
+                and self.filtered(lambda exam: exam.session_id.state == 'validated'):
+            raise AccessError(_(
+                "La session est validée : seul le responsable des examens peut modifier le planning."))
+        result = super().write(vals)
+        if planning_change:
+            self._remember_invigilators()
+        return result
+
+    def _remember_invigilators(self):
+        """Mémorise les surveillants concernés par un changement (pour l'étape 8)."""
+        for exam in self:
+            invigilators = exam._get_invigilators()
+            if invigilators:
+                exam.notify_invigilator_ids = [
+                    Command.link(invigilator.id) for invigilator in invigilators]
 
     # ------------------------------------------------------------------
     # Outils réutilisables (également utilisés par l'affectation automatique)

@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import _, api, Command, fields, models
+from odoo.exceptions import AccessError
 
 
 class ExamExamRoom(models.Model):
@@ -55,3 +56,93 @@ class ExamExamRoom(models.Model):
         for line in self:
             if line.exam_id:
                 line.exam_id._check_conflicts()
+
+    # ------------------------------------------------------------------
+    # Verrou et traçabilité du planning
+    # ------------------------------------------------------------------
+
+    def _is_locked(self):
+        """Vrai si la ligne appartient à une session validée et l'utilisateur n'est pas responsable."""
+        if self.env.user.has_group('exam_management.group_exam_manager'):
+            return False
+        return bool(self.filtered(lambda line: line.exam_id.session_id.state == 'validated'))
+
+    def _raise_locked(self):
+        raise AccessError(_(
+            "La session est validée : seul le responsable des examens peut modifier le planning."))
+
+    def _remember_invigilators(self, invigilators):
+        """Mémorise les surveillants concernés sur l'examen (pour l'étape 8)."""
+        for line in self:
+            exam = line.exam_id
+            if invigilators:
+                exam.notify_invigilator_ids = [
+                    Command.link(invigilator.id) for invigilator in invigilators]
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.user.has_group('exam_management.group_exam_manager'):
+            exam_ids = {vals.get('exam_id') for vals in vals_list if vals.get('exam_id')}
+            locked = self.env['exam.exam'].browse(list(exam_ids)).filtered(
+                lambda exam: exam.session_id.state == 'validated')
+            if locked:
+                self._raise_locked()
+        lines = super().create(vals_list)
+        for line in lines:
+            line.exam_id.message_post(body=_(
+                "Salle ajoutée : « %s » (%s étudiant(s)), surveillants : %s.",
+                line.room_id.name,
+                line.student_count or 0,
+                ", ".join(line.invigilator_ids.mapped('display_name')) or _("aucun"),
+            ))
+            line._remember_invigilators(line.invigilator_ids)
+        return lines
+
+    def write(self, vals):
+        if self._is_locked():
+            self._raise_locked()
+        snapshots = {
+            line.id: (line.room_id, line.student_count, line.invigilator_ids)
+            for line in self
+        }
+        result = super().write(vals)
+        for line in self:
+            old_room, old_count, old_invigilators = snapshots[line.id]
+            line._log_change(old_room, old_count, old_invigilators)
+        return result
+
+    def unlink(self):
+        if self._is_locked():
+            self._raise_locked()
+        snapshots = [(line.exam_id, line.room_id.name, line.invigilator_ids) for line in self]
+        result = super().unlink()
+        for exam, room_name, invigilators in snapshots:
+            exam.message_post(body=_("Salle retirée : « %s ».", room_name))
+            if invigilators:
+                exam.notify_invigilator_ids = [
+                    Command.link(invigilator.id) for invigilator in invigilators]
+        return result
+
+    def _log_change(self, old_room, old_count, old_invigilators):
+        """Note dans le chatter de l'examen les changements de salle, effectif, surveillants."""
+        self.ensure_one()
+        exam = self.exam_id
+        messages = []
+        if self.room_id != old_room:
+            messages.append(_("Salle : « %s » → « %s ».",
+                              old_room.name or "-", self.room_id.name or "-"))
+        if self.student_count != old_count:
+            messages.append(_("Étudiants affectés : %s → %s.", old_count, self.student_count))
+        added = self.invigilator_ids - old_invigilators
+        removed = old_invigilators - self.invigilator_ids
+        if added:
+            messages.append(_("Surveillants ajoutés : %s.", ", ".join(added.mapped('display_name'))))
+        if removed:
+            messages.append(_("Surveillants retirés : %s.", ", ".join(removed.mapped('display_name'))))
+        if not messages:
+            return
+        exam.message_post(body=" ".join(messages))
+        exam.notify_invigilator_ids = [
+            Command.link(invigilator.id)
+            for invigilator in (self.invigilator_ids | old_invigilators)
+        ]

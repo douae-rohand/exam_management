@@ -7,6 +7,9 @@
         <field name="arch" type="xml">
             <list string="Sessions" default_order="date_start">
                 <field name="name"/>
+                <field name="state" widget="badge"
+                    decoration-info="state == 'draft'"
+                    decoration-success="state == 'validated'"/>
                 <field name="date_start"/>
                 <field name="date_end"/>
             </list>
@@ -19,13 +22,26 @@
         <field name="arch" type="xml">
             <form string="Session">
                 <header>
+                    <button name="action_validate" type="object" string="Valider"
+                        class="btn-primary"
+                        groups="exam_management.group_exam_manager"
+                        invisible="state == 'validated'"/>
+                    <button name="action_draft" type="object" string="Remettre en brouillon"
+                        groups="exam_management.group_exam_manager"
+                        invisible="state != 'validated'"
+                        confirm="Remettre la session en brouillon ? Le planning devra être revalidé."/>
                     <button name="action_propose_planning" type="object"
-                        string="Proposer un planning" class="btn-primary"/>
+                        string="Proposer un planning" class="btn-primary"
+                        invisible="state == 'validated'"/>
                     <button name="action_cancel_proposal" type="object"
                         string="Annuler la proposition"
+                        invisible="state == 'validated'"
                         confirm="Retirer toutes les affectations proposées automatiquement ?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,validated"/>
                 </header>
                 <sheet>
+                    <widget name="web_ribbon" title="Validée" bg_color="text-bg-success"
+                        invisible="state != 'validated'"/>
                     <group>
                         <group name="session_details">
                             <field name="name" placeholder="ex. Session normale S5 2026/2027"/>
@@ -35,7 +51,7 @@
                     </group>
                     <notebook>
                         <page string="Examens" name="exams">
-                            <field name="exam_ids">
+                            <field name="exam_ids" create="state == 'draft'" delete="state == 'draft'">
                                 <list>
                                     <field name="code"/>
                                     <field name="name"/>
@@ -70,6 +86,7 @@
                         </page>
                     </notebook>
                 </sheet>
+                <chatter/>
             </form>
         </field>
     </record>

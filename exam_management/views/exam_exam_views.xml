@@ -28,11 +28,14 @@
         <field name="arch" type="xml">
             <form string="Examen">
                 <sheet>
+                    <field name="session_state" invisible="1"/>
+                    <widget name="web_ribbon" title="Validée" bg_color="text-bg-success"
+                        invisible="session_state != 'validated'"/>
                     <group>
                         <group name="exam_main">
                             <field name="name"/>
                             <field name="code"/>
-                            <field name="session_id"/>
+                            <field name="session_id" domain="[('state', '=', 'draft')]"/>
                             <field name="slot_id" domain="[('session_id', '=', session_id)]"/>
                             <field name="exam_type"/>
                             <field name="responsible_id"/>
@@ -66,12 +69,17 @@
                                     <field name="invigilator_ids" widget="many2many_tags"/>
                                 </list>
                             </field>
+                            <group>
+                                <field name="notify_invigilator_ids" widget="many2many_tags" readonly="1"
+                                    help="Surveillants impactés par une modification après validation (à notifier)."/>
+                            </group>
                         </page>
                     </notebook>
                     <group name="exam_anomalies" invisible="not anomalies">
                         <field name="anomalies" readonly="1" nolabel="1"/>
                     </group>
                 </sheet>
+                <chatter/>
             </form>
         </field>
     </record>
