@@ -1,13 +1,23 @@
 id,name,model_id,group_id/id,operation,domain
-access_exam_room_user,Salle d'examen : accès utilisateur,exam.room,base.group_user,crud,
-access_exam_room_unavailability_user,Indisponibilité de salle : accès utilisateur,exam.room.unavailability,base.group_user,crud,
-access_exam_invigilator_user,Surveillant : accès utilisateur,exam.invigilator,base.group_user,crud,
-access_exam_invigilator_unavailability_user,Indisponibilité de surveillant : accès utilisateur,exam.invigilator.unavailability,base.group_user,crud,
-access_exam_student_group_user,Groupe d'étudiants : accès utilisateur,exam.student.group,base.group_user,crud,
-access_exam_session_user,Session d'examens : accès utilisateur,exam.session,base.group_user,crud,
-access_exam_exam_user,Examen : accès utilisateur,exam.exam,base.group_user,crud,
-access_exam_program_user,Filière : accès utilisateur,exam.program,base.group_user,crud,
-access_exam_level_user,Niveau : accès utilisateur,exam.level,base.group_user,crud,
-access_exam_slot_user,Créneau : accès utilisateur,exam.slot,base.group_user,crud,
-access_exam_exam_room_user,Affectation de salle : accès utilisateur,exam.exam.room,base.group_user,crud,
-access_exam_notification_user,Notification de surveillance : accès utilisateur,exam.notification,base.group_user,crud,
+access_exam_room_manager,Salle d'examen : responsable,exam.room,exam_management.group_exam_manager,crud,
+access_exam_room_unavailability_manager,Indisponibilité de salle : responsable,exam.room.unavailability,exam_management.group_exam_manager,crud,
+access_exam_invigilator_manager,Surveillant : responsable,exam.invigilator,exam_management.group_exam_manager,crud,
+access_exam_invigilator_unavailability_manager,Indisponibilité de surveillant : responsable,exam.invigilator.unavailability,exam_management.group_exam_manager,crud,
+access_exam_student_group_manager,Groupe d'étudiants : responsable,exam.student.group,exam_management.group_exam_manager,crud,
+access_exam_session_manager,Session d'examens : responsable,exam.session,exam_management.group_exam_manager,crud,
+access_exam_exam_manager,Examen : responsable,exam.exam,exam_management.group_exam_manager,crud,
+access_exam_program_manager,Filière : responsable,exam.program,exam_management.group_exam_manager,crud,
+access_exam_level_manager,Niveau : responsable,exam.level,exam_management.group_exam_manager,crud,
+access_exam_slot_manager,Créneau : responsable,exam.slot,exam_management.group_exam_manager,crud,
+access_exam_exam_room_manager,Affectation de salle : responsable,exam.exam.room,exam_management.group_exam_manager,crud,
+access_exam_notification_manager,Notification de surveillance : responsable,exam.notification,exam_management.group_exam_manager,crud,
+access_exam_room_invigilator,Salle d'examen : surveillant,exam.room,exam_management.group_exam_invigilator,r,
+access_exam_student_group_invigilator,Groupe d'étudiants : surveillant,exam.student.group,exam_management.group_exam_invigilator,r,
+access_exam_slot_invigilator,Créneau : surveillant,exam.slot,exam_management.group_exam_invigilator,r,
+access_exam_program_invigilator,Filière : surveillant,exam.program,exam_management.group_exam_invigilator,r,
+access_exam_level_invigilator,Niveau : surveillant,exam.level,exam_management.group_exam_invigilator,r,
+access_exam_invigilator_self,Surveillant : sa propre fiche,exam.invigilator,exam_management.group_exam_invigilator,r,"[('user_id', '=', user.id)]"
+access_exam_session_invigilator,Session d'examens : surveillant,exam.session,exam_management.group_exam_invigilator,r,"[('state', '=', 'validated'), ('exam_ids.room_line_ids.invigilator_ids.user_id', '=', user.id)]"
+access_exam_exam_invigilator,Examen : surveillant,exam.exam,exam_management.group_exam_invigilator,r,"[('session_id.state', '=', 'validated'), ('room_line_ids.invigilator_ids.user_id', '=', user.id)]"
+access_exam_exam_room_invigilator,Affectation de salle : surveillant,exam.exam.room,exam_management.group_exam_invigilator,r,"[('invigilator_ids.user_id', '=', user.id), ('exam_id.session_id.state', '=', 'validated')]"
+access_exam_invigilator_unavailability_invigilator,Indisponibilité de surveillant : surveillant,exam.invigilator.unavailability,exam_management.group_exam_invigilator,crud,"[('invigilator_id.user_id', '=', user.id)]"

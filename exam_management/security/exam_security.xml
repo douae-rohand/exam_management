@@ -19,4 +19,23 @@
         <field name="privilege_id" ref="res_groups_privilege_exam_management"/>
     </record>
 
+    <record id="group_exam_invigilator" model="res.groups">
+        <field name="name">Surveillant</field>
+        <field name="comment">Surveillance : lecture seule de sa propre fiche, des examens validés où il surveille et de leurs données d'affichage ; gestion de ses indisponibilités futures.</field>
+        <field name="privilege_id" ref="res_groups_privilege_exam_management"/>
+        <!-- Le groupe « Surveillant » est attribué automatiquement à tout
+             utilisateur interne. La relation est déclarée depuis NOTRE groupe
+             (`implied_by_ids`) et non depuis `base.group_user` : Odoo 20 marque
+             `base.group_user` comme noupdate, si bien qu'un
+             `<record id="base.group_user">` serait ignoré lors d'une mise à
+             jour (-u) et ne s'appliquerait qu'à l'installation. En écrivant la
+             relation ici (notre enregistrement n'est pas noupdate), elle est
+             bien appliquée — y compris aux utilisateurs déjà créés, car
+             `res.users.all_group_ids` est la fermeture transitive des
+             implied_ids. Les droits restent bornés aux surveillances de
+             l'utilisateur par les domaines de security/ir.access.csv : un
+             utilisateur interne sans fiche surveillant liée ne voit rien. -->
+        <field name="implied_by_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
 </odoo>

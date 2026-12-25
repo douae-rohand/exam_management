@@ -32,16 +32,20 @@
                         confirm="Remettre la session en brouillon ? Le planning devra être revalidé."/>
                     <button name="action_propose_planning" type="object"
                         string="Proposer un planning" class="btn-primary"
+                        groups="exam_management.group_exam_manager"
                         invisible="state == 'validated'"/>
                     <button name="action_cancel_proposal" type="object"
                         string="Annuler la proposition"
+                        groups="exam_management.group_exam_manager"
                         invisible="state == 'validated'"
                         confirm="Retirer toutes les affectations proposées automatiquement ?"/>
                     <button name="%(exam_management.action_report_planning_general)d" type="action"
                         string="Planning général"
+                        groups="exam_management.group_exam_manager"
                         invisible="state != 'validated'"/>
                     <button name="%(exam_management.action_report_individual_plannings)d" type="action"
                         string="Plannings individuels"
+                        groups="exam_management.group_exam_manager"
                         invisible="state != 'validated'"/>
                     <button name="action_send_convocations" type="object"
                         string="Envoyer les convocations" class="btn-primary"

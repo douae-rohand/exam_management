@@ -742,3 +742,24 @@ class ExamExam(models.Model):
             return False, str(error.args[0])
         self.write({'is_auto_proposed': True})
         return True, ''
+
+    # ------------------------------------------------------------------
+    # Accès surveillant (étape 8B)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def action_my_planning(self):
+        """Ouvre le PDF « Mon planning » du surveillant lié à l'utilisateur courant.
+
+        Utilisé par le bouton « Mon planning » de la vue « Mes surveillances ».
+        Le rapport restreint de lui-même un non-responsable à ses propres
+        surveillances (report/planning_report.py) : la restriction ne dépend
+        donc pas de ce bouton.
+        """
+        invigilator = self.env['exam.invigilator'].search(
+            [('user_id', '=', self.env.user.id)], limit=1)
+        if not invigilator:
+            raise UserError(_(
+                "Aucune fiche surveillant n'est liée à votre utilisateur : "
+                "le planning ne peut pas être généré."))
+        return self.env.ref('exam_management.action_report_my_planning').report_action(invigilator)

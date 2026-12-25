@@ -29,7 +29,8 @@
                         <list>
                             <field name="room_id"/>
                             <field name="student_count"/>
-                            <field name="invigilator_ids" widget="many2many_tags"/>
+                            <field name="invigilator_ids" widget="many2many_tags"
+                                groups="exam_management.group_exam_manager"/>
                         </list>
                     </field>
                 </sheet>
@@ -92,7 +93,7 @@
                 <field name="level_id"/>
                 <field name="group_ids"/>
                 <field name="room_ids"/>
-                <field name="invigilator_ids"/>
+                <field name="invigilator_ids" groups="exam_management.group_exam_manager"/>
                 <field name="date_start"/>
                 <separator/>
                 <filter string="Sessions validées" name="validated"
@@ -116,6 +117,43 @@
         <field name="res_model">exam.exam</field>
         <field name="view_mode">list,calendar,form</field>
         <field name="view_id" ref="view_exam_exam_planning_list"/>
+        <field name="search_view_id" ref="view_exam_exam_planning_search"/>
+    </record>
+
+    <!-- Étape 8B — « Mes surveillances » : planning restreint au surveillant
+         connecté. Le domaine reprend celui du droit d'accès (examens validés
+         où l'utilisateur surveille) ; le contrôle de sécurité reste appliqué
+         côté serveur (security/ir.access.csv), le domaine ne sert qu'au confort
+         d'affichage. Réutilise le calendrier, le formulaire et la recherche du
+         planning : les champs « surveillants » y sont masqués au non-responsable
+         (attribut groups), seules les lignes du surveillant restant lisibles. -->
+    <record id="view_exam_exam_my_supervisions_list" model="ir.ui.view">
+        <field name="name">exam.exam.my.supervisions.list</field>
+        <field name="model">exam.exam</field>
+        <field name="arch" type="xml">
+            <list string="Mes surveillances" default_order="date_start">
+                <header>
+                    <button name="action_my_planning" type="object" string="Mon planning"/>
+                </header>
+                <field name="planning_date"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="name"/>
+                <field name="group_ids" widget="many2many_tags"/>
+                <field name="room_names"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_exam_my_supervisions" model="ir.actions.act_window">
+        <field name="name">Mes surveillances</field>
+        <field name="res_model">exam.exam</field>
+        <field name="view_mode">list,calendar,form</field>
+        <field name="domain">[('session_id.state', '=', 'validated'), ('room_line_ids.invigilator_ids.user_id', '=', uid)]</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('exam_management.view_exam_exam_my_supervisions_list')}),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('exam_management.view_exam_exam_calendar')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('exam_management.view_exam_exam_planning_form')})]"/>
         <field name="search_view_id" ref="view_exam_exam_planning_search"/>
     </record>
 

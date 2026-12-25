@@ -100,4 +100,58 @@
         <field name="search_view_id" ref="view_exam_invigilator_search"/>
     </record>
 
+    <!-- Étape 8B — « Mes indisponibilités » : le surveillant gère les siennes.
+         Le droit d'accès (security/ir.access.csv) limite déjà lecture,
+         modification et suppression à ses propres lignes ; la création et la
+         règle « dans le futur » sont contrôlées en Python
+         (models/exam_invigilator_unavailability.py). -->
+    <record id="view_exam_invigilator_unavailability_list" model="ir.ui.view">
+        <field name="name">exam.invigilator.unavailability.list</field>
+        <field name="model">exam.invigilator.unavailability</field>
+        <field name="arch" type="xml">
+            <list string="Mes indisponibilités" default_order="date_start">
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="reason"/>
+                <field name="invigilator_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_exam_invigilator_unavailability_form" model="ir.ui.view">
+        <field name="name">exam.invigilator.unavailability.form</field>
+        <field name="model">exam.invigilator.unavailability</field>
+        <field name="arch" type="xml">
+            <form string="Indisponibilité">
+                <sheet>
+                    <group>
+                        <field name="invigilator_id"/>
+                        <field name="date_start"/>
+                        <field name="date_end"/>
+                        <field name="reason"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_exam_invigilator_unavailability_search" model="ir.ui.view">
+        <field name="name">exam.invigilator.unavailability.search</field>
+        <field name="model">exam.invigilator.unavailability</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher une indisponibilité">
+                <field name="date_start"/>
+                <field name="reason"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_my_unavailabilities" model="ir.actions.act_window">
+        <field name="name">Mes indisponibilités</field>
+        <field name="res_model">exam.invigilator.unavailability</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_exam_invigilator_unavailability_list"/>
+        <field name="search_view_id" ref="view_exam_invigilator_unavailability_search"/>
+    </record>
+
 </odoo>
