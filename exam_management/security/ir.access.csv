@@ -10,3 +10,4 @@ access_exam_program_user,Filière : accès utilisateur,exam.program,base.group_u
 access_exam_level_user,Niveau : accès utilisateur,exam.level,base.group_user,crud,
 access_exam_slot_user,Créneau : accès utilisateur,exam.slot,base.group_user,crud,
 access_exam_exam_room_user,Affectation de salle : accès utilisateur,exam.exam.room,base.group_user,crud,
+access_exam_notification_user,Notification de surveillance : accès utilisateur,exam.notification,base.group_user,crud,

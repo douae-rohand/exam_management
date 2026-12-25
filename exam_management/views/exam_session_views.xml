@@ -38,9 +38,19 @@
                         invisible="state == 'validated'"
                         confirm="Retirer toutes les affectations proposées automatiquement ?"/>
                     <button name="%(exam_management.action_report_planning_general)d" type="action"
-                        string="Planning général"/>
+                        string="Planning général"
+                        invisible="state != 'validated'"/>
                     <button name="%(exam_management.action_report_individual_plannings)d" type="action"
-                        string="Plannings individuels"/>
+                        string="Plannings individuels"
+                        invisible="state != 'validated'"/>
+                    <button name="action_send_convocations" type="object"
+                        string="Envoyer les convocations" class="btn-primary"
+                        groups="exam_management.group_exam_manager"
+                        invisible="state != 'validated'"/>
+                    <button name="action_notify_changes" type="object"
+                        string="Notifier les modifications"
+                        groups="exam_management.group_exam_manager"
+                        invisible="state != 'validated'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,validated"/>
                 </header>
                 <sheet>
@@ -87,6 +97,25 @@
                         <page string="Rapport" name="report">
                             <field name="proposal_report" readonly="1" nolabel="1"
                                 placeholder="Aucun calcul lancé. Utilisez « Proposer un planning »."/>
+                        </page>
+                        <page string="Notifications" name="notifications">
+                            <field name="notification_ids" nolabel="1">
+                                <list create="false" edit="false" delete="false"
+                                    default_order="date desc">
+                                    <field name="date"/>
+                                    <field name="invigilator_id"/>
+                                    <field name="email"/>
+                                    <field name="notification_type" widget="badge"/>
+                                    <field name="state" widget="badge"
+                                        decoration-success="state == 'sent'"
+                                        decoration-danger="state == 'failed'"
+                                        decoration-warning="state == 'pending'"/>
+                                    <field name="error_message" optional="show"/>
+                                    <button name="action_resend" type="object"
+                                        string="Renvoyer" icon="fa-refresh"
+                                        invisible="state != 'failed'"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>

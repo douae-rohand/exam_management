@@ -132,3 +132,33 @@ class ReportMyPlanning(models.AbstractModel):
                 for invigilator in invigilators
             },
         }
+
+
+class ReportInvigilatorConvocation(models.AbstractModel):
+    """Planning individuel d'un surveillant pour une session donnée (étape 8A).
+
+    Utilisé comme pièce jointe PDF des convocations : la session est transmise
+    via `data['session_id']` afin de ne générer que les surveillances de cette
+    session.
+    """
+
+    _name = 'report.exam_management.report_invigilator_convocation'
+    _description = "Rapport : planning individuel (convocation)"
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        data = data or {}
+        invigilators = self.env['exam.invigilator'].browse(docids)
+        session_id = data.get('session_id')
+        session = self.env['exam.session'].browse(session_id) if session_id \
+            else self.env['exam.session']
+        return {
+            'doc_ids': docids,
+            'doc_model': 'exam.invigilator',
+            'docs': invigilators,
+            'session': session,
+            'planning_rows': {
+                invigilator.id: _individual_rows(self.env, invigilator, session=session)
+                for invigilator in invigilators
+            },
+        }

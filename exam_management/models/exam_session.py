@@ -1,6 +1,7 @@
 from datetime import timedelta
+from html import escape
 
-from odoo import _, api, fields, models
+from odoo import _, api, Command, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
@@ -47,6 +48,11 @@ class ExamSession(models.Model):
     proposal_report = fields.Text(
         string="Rapport du dernier calcul",
         readonly=True,
+    )
+    notification_ids = fields.One2many(
+        comodel_name='exam.notification',
+        inverse_name='session_id',
+        string="Notifications",
     )
 
     @api.constrains('date_start', 'date_end')
@@ -245,3 +251,215 @@ class ExamSession(models.Model):
             for exam, reason in failed:
                 lines.append("- [%s] %s : %s" % (exam.code, exam.name, reason))
         return "\n".join(lines)
+
+    # ------------------------------------------------------------------
+    # Notifications aux surveillants (étape 8A)
+    # ------------------------------------------------------------------
+
+    def _check_notification_allowed(self):
+        """Envoi réservé au responsable, sur une session validée, côté serveur."""
+        self.ensure_one()
+        if not self.env.user.has_group('exam_management.group_exam_manager'):
+            raise AccessError(_("Seul le responsable des examens peut envoyer les notifications."))
+        if self.state != 'validated':
+            raise UserError(_(
+                "La session doit être validée avant d'envoyer les convocations."))
+
+    def _invigilators_with_supervisions(self):
+        """Surveillants ayant au moins une surveillance planifiée dans la session."""
+        self.ensure_one()
+        lines = self.env['exam.exam.room'].search([
+            ('exam_id.session_id', '=', self.id),
+            ('exam_id.date_start', '!=', False),
+        ])
+        return lines.invigilator_ids.sorted(key=lambda invigilator: invigilator.display_name)
+
+    def _supervision_lines(self, invigilator):
+        """Lignes de surveillance d'un surveillant dans cette session, triées."""
+        self.ensure_one()
+        return self.env['exam.exam.room'].search([
+            ('invigilator_ids', 'in', invigilator.id),
+            ('exam_id.session_id', '=', self.id),
+            ('exam_id.date_start', '!=', False),
+        ]).sorted(key=lambda line: (
+            line.exam_id.date_start,
+            line.exam_id.date_end or line.exam_id.date_start,
+            line.exam_id.code or '',
+        ))
+
+    def _supervision_details(self, invigilator):
+        """Détail des surveillances : date, début, fin, intitulé, salle, consignes."""
+        self.ensure_one()
+        details = []
+        for line in self._supervision_lines(invigilator):
+            exam = line.exam_id
+            start = fields.Datetime.context_timestamp(self, exam.date_start)
+            end = fields.Datetime.context_timestamp(self, exam.date_end) \
+                if exam.date_end else start
+            details.append({
+                'date': start.strftime('%d/%m/%Y'),
+                'start': start.strftime('%H:%M'),
+                'end': end.strftime('%H:%M'),
+                'exam': "[%s] %s" % (exam.code, exam.name),
+                'room': line.room_id.name or '',
+                'instructions': exam.instructions or '',
+            })
+        return details
+
+    def _details_to_text(self, details):
+        """Signature texte du contenu envoyé : sert aussi à détecter les changements."""
+        if not details:
+            return _("Aucune surveillance dans cette session.")
+        return "\n".join(
+            "%s %s-%s | %s | %s | %s" % (
+                detail['date'], detail['start'], detail['end'],
+                detail['exam'], detail['room'], detail['instructions'],
+            )
+            for detail in details
+        )
+
+    def _notification_subject(self, notification_type):
+        self.ensure_one()
+        if notification_type == 'update':
+            return _("Mise à jour de vos surveillances - %s", self.name)
+        return _("Convocation aux examens - %s", self.name)
+
+    def _notification_body(self, invigilator, details, notification_type):
+        self.ensure_one()
+        intro = (
+            _("Votre planning de surveillance a été modifié pour la session « %s ».", self.name)
+            if notification_type == 'update'
+            else _("Vous êtes convoqué(e) pour surveiller les examens de la session « %s ».",
+                   self.name)
+        )
+        if details:
+            rows = "".join(
+                "<tr><td>%s</td><td>%s - %s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                    escape(detail['date']), escape(detail['start']), escape(detail['end']),
+                    escape(detail['exam']), escape(detail['room']),
+                    escape(detail['instructions']),
+                )
+                for detail in details
+            )
+            table = (
+                "<table cellspacing='0' cellpadding='4' border='1'>"
+                "<thead><tr><th>Date</th><th>Horaire</th><th>Examen</th>"
+                "<th>Salle</th><th>Consignes</th></tr></thead>"
+                "<tbody>%s</tbody></table>" % rows
+            )
+        else:
+            table = "<p>%s</p>" % escape(_(
+                "Aucune surveillance ne vous est affectée dans cette session."))
+        return (
+            "<p>Bonjour %s,</p>"
+            "<p>%s</p>"
+            "%s"
+            "<p>%s</p>" % (
+                escape(invigilator.display_name),
+                escape(intro),
+                table,
+                escape(_("Votre planning individuel est joint à cet e-mail au format PDF.")),
+            )
+        )
+
+    def _individual_planning_attachment(self, invigilator):
+        """Génère le planning PDF du surveillant (limité à cette session) en pièce jointe."""
+        self.ensure_one()
+        pdf_content, _report_type = self.env['ir.actions.report']._render_qweb_pdf(
+            'exam_management.report_invigilator_convocation',
+            res_ids=invigilator.ids,
+            data={'session_id': self.id},
+        )
+        return self.env['ir.attachment'].create({
+            'name': "%s - %s.pdf" % (_("Planning"), invigilator.display_name),
+            'type': 'binary',
+            'raw': pdf_content,
+            'res_model': 'exam.session',
+            'res_id': self.id,
+        })
+
+    def _notification_result_notification(self, notifications, title):
+        """Message de retour affiché après un envoi."""
+        failed = notifications.filtered(lambda notification: notification.state == 'failed')
+        params = {
+            'title': title,
+            'type': 'warning' if failed else 'success',
+            'sticky': bool(failed),
+        }
+        if failed:
+            params['message'] = _(
+                "%s envoyée(s), %s en échec. Utilisez « Renvoyer » sur les lignes en échec.",
+                len(notifications) - len(failed), len(failed))
+        else:
+            params['message'] = _("%s notification(s) envoyée(s).", len(notifications))
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': params,
+        }
+
+    def action_send_convocations(self):
+        """Bouton « Envoyer les convocations » : un e-mail par surveillant.
+
+        Chaque e-mail ne contient que les surveillances de son destinataire et
+        son planning PDF individuel. Aucune convocation en attente ou déjà
+        envoyée n'est renvoyée (pas de double envoi) ; une convocation en échec
+        est en revanche relancée via le bouton « Renvoyer ».
+        """
+        self.ensure_one()
+        self._check_notification_allowed()
+        sent = self.env['exam.notification']
+        for invigilator in self._invigilators_with_supervisions():
+            existing = self.env['exam.notification'].search([
+                ('session_id', '=', self.id),
+                ('invigilator_id', '=', invigilator.id),
+                ('notification_type', '=', 'convocation'),
+            ], order='date desc', limit=1)
+            if existing:
+                if existing.state != 'failed':
+                    continue
+                existing._deliver()
+                sent |= existing
+                continue
+            notification = self.env['exam.notification'].create({
+                'session_id': self.id,
+                'invigilator_id': invigilator.id,
+                'notification_type': 'convocation',
+            })
+            notification._deliver()
+            sent |= notification
+        return self._notification_result_notification(sent, _("Convocations envoyées"))
+
+    def action_notify_changes(self):
+        """Bouton « Notifier les modifications ».
+
+        N'envoie qu'aux surveillants dont les surveillances diffèrent de la
+        dernière version envoyée. Un surveillant retiré est signalé : ses
+        surveillances étant vides, le contenu diffère de ce qui lui avait été
+        envoyé, une mise à jour lui est donc adressée. « Surveillants à
+        notifier » est vidé une fois les notifications traitées.
+        """
+        self.ensure_one()
+        self._check_notification_allowed()
+        concerned = self.exam_ids.mapped('notify_invigilator_ids').sorted(
+            key=lambda invigilator: invigilator.display_name)
+        sent = self.env['exam.notification']
+        for invigilator in concerned:
+            content = self._details_to_text(self._supervision_details(invigilator))
+            last_sent = self.env['exam.notification'].search([
+                ('session_id', '=', self.id),
+                ('invigilator_id', '=', invigilator.id),
+                ('state', '=', 'sent'),
+            ], order='date desc', limit=1)
+            if last_sent and last_sent.sent_content == content:
+                # Surveillances identiques à la dernière version envoyée : rien à faire.
+                continue
+            notification = self.env['exam.notification'].create({
+                'session_id': self.id,
+                'invigilator_id': invigilator.id,
+                'notification_type': 'update',
+            })
+            notification._deliver()
+            sent |= notification
+        self.exam_ids.write({'notify_invigilator_ids': [Command.clear()]})
+        return self._notification_result_notification(sent, _("Modifications notifiées"))
