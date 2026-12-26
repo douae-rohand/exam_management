@@ -25,12 +25,27 @@
         sequence="2"/>
 
     <!-- Espace du responsable. -->
+    <!-- « Salles » est un menu dossier ; ses deux entrées restent réservées
+         au responsable. -->
     <menuitem id="menu_exam_room"
         name="Salles"
         parent="menu_exam_management_root"
-        action="action_exam_room"
         groups="exam_management.group_exam_manager"
         sequence="10"/>
+
+    <menuitem id="menu_exam_room_list"
+        name="Liste des salles"
+        parent="menu_exam_room"
+        action="action_exam_room"
+        groups="exam_management.group_exam_manager"
+        sequence="1"/>
+
+    <menuitem id="menu_exam_room_availability"
+        name="Disponibilité"
+        parent="menu_exam_room"
+        action="action_exam_room_availability"
+        groups="exam_management.group_exam_manager"
+        sequence="2"/>
 
     <menuitem id="menu_exam_invigilator"
         name="Surveillants"
@@ -66,6 +81,13 @@
         action="action_exam_planning"
         groups="exam_management.group_exam_manager"
         sequence="15"/>
+
+    <menuitem id="menu_exam_assignment_history"
+        name="Historique des affectations"
+        parent="menu_exam_management_root"
+        action="action_exam_assignment_history"
+        groups="exam_management.group_exam_manager"
+        sequence="16"/>
 
     <menuitem id="menu_exam_configuration"
         name="Configuration"

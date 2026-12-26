@@ -11,6 +11,8 @@ access_exam_level_manager,Niveau : responsable,exam.level,exam_management.group_
 access_exam_slot_manager,Créneau : responsable,exam.slot,exam_management.group_exam_manager,crud,
 access_exam_exam_room_manager,Affectation de salle : responsable,exam.exam.room,exam_management.group_exam_manager,crud,
 access_exam_notification_manager,Notification de surveillance : responsable,exam.notification,exam_management.group_exam_manager,crud,
+access_exam_room_availability_wizard_manager,Disponibilité des salles : assistant responsable,exam.room.availability.wizard,exam_management.group_exam_manager,crud,
+access_exam_room_availability_line_manager,Disponibilité des salles : résultat responsable,exam.room.availability.line,exam_management.group_exam_manager,crud,
 access_exam_room_invigilator,Salle d'examen : surveillant,exam.room,exam_management.group_exam_invigilator,r,
 access_exam_student_group_invigilator,Groupe d'étudiants : surveillant,exam.student.group,exam_management.group_exam_invigilator,r,
 access_exam_slot_invigilator,Créneau : surveillant,exam.slot,exam_management.group_exam_invigilator,r,

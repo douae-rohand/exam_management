@@ -72,13 +72,21 @@ class ExamNotification(models.Model):
     # Statut synchronisé avec mail.mail
     # ------------------------------------------------------------------
 
-    @api.depends('mail_id', 'mail_id.state', 'mail_id.failure_reason')
+    @api.depends('mail_id', 'mail_id.state', 'mail_id.failure_reason', 'email')
     def _compute_state(self):
         for notification in self:
             mail = notification.mail_id
             if not mail:
-                notification.state = 'pending'
-                notification.error_message = False
+                if notification.email:
+                    # « outgoing » à venir : le mail n'est pas encore créé.
+                    notification.state = 'pending'
+                    notification.error_message = False
+                else:
+                    # Aucune adresse : l'envoi est impossible, échec explicite.
+                    notification.state = 'failed'
+                    notification.error_message = _(
+                        "Aucune adresse e-mail : le surveillant n'a pas d'e-mail "
+                        "enregistré. Renseignez son adresse puis utilisez « Renvoyer ».")
             elif mail.state == 'sent':
                 notification.state = 'sent'
                 notification.error_message = False
@@ -100,7 +108,9 @@ class ExamNotification(models.Model):
 
         Un mail.mail est créé avec le planning PDF individuel en pièce jointe,
         puis envoyé. Le passage à « envoyé » déclenche une notification interne
-        Odoo si le surveillant possède un utilisateur.
+        Odoo si le surveillant possède un utilisateur. Si le surveillant n'a pas
+        d'adresse e-mail, aucun mail n'est créé : la notification passe aussitôt
+        en « Échec » avec un message explicite.
         """
         self.ensure_one()
         session = self.session_id
@@ -108,6 +118,16 @@ class ExamNotification(models.Model):
         details = session._supervision_details(invigilator)
         subject = session._notification_subject(self.notification_type)
         body = session._notification_body(invigilator, details, self.notification_type)
+        self.write({
+            'email': invigilator.email or False,
+            'date': fields.Datetime.now(),
+            'sent_content': session._details_to_text(details),
+        })
+        if not invigilator.email:
+            # Pas d'adresse : rien à envoyer. Le statut « Échec » et son message
+            # proviennent de _compute_state (dépendance sur « email »).
+            self.invalidate_recordset(['state', 'error_message'])
+            return self.state
         attachment = session._individual_planning_attachment(invigilator)
         mail = self.env['mail.mail'].create({
             'subject': subject,
@@ -118,12 +138,7 @@ class ExamNotification(models.Model):
             'auto_delete': False,
             'attachment_ids': [Command.link(attachment.id)] if attachment else [Command.clear()],
         })
-        self.write({
-            'mail_id': mail.id,
-            'email': invigilator.email,
-            'date': fields.Datetime.now(),
-            'sent_content': session._details_to_text(details),
-        })
+        self.write({'mail_id': mail.id})
         # raise_exception=False : un échec SMTP est enregistré sur le mail
         # (state « exception » + failure_reason) au lieu d'interrompre la boucle.
         mail.send(raise_exception=False)

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Assistant (responsable) : on choisit une date et un créneau. -->
+    <record id="view_exam_room_availability_wizard_form" model="ir.ui.view">
+        <field name="name">exam.room.availability.wizard.form</field>
+        <field name="model">exam.room.availability.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Disponibilité des salles">
+                <header>
+                    <button name="action_show_availability" type="object"
+                        string="Afficher la disponibilité" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group name="availability_input">
+                            <field name="date"/>
+                            <field name="slot_id"
+                                options="{'no_create': True, 'no_open': True}"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Résultat : une ligne par salle, filtrable par statut et par type. -->
+    <record id="view_exam_room_availability_line_list" model="ir.ui.view">
+        <field name="name">exam.room.availability.line.list</field>
+        <field name="model">exam.room.availability.line</field>
+        <field name="arch" type="xml">
+            <list string="Disponibilité des salles"
+                create="false" edit="false"
+                decoration-success="status == 'free'"
+                decoration-warning="status == 'occupied'"
+                decoration-danger="status == 'unavailable'">
+                <field name="code"/>
+                <field name="capacity"/>
+                <field name="room_type"/>
+                <field name="status"/>
+                <field name="exam_id"/>
+                <field name="reason"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_exam_room_availability_line_search" model="ir.ui.view">
+        <field name="name">exam.room.availability.line.search</field>
+        <field name="model">exam.room.availability.line</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher une salle">
+                <field name="room_id"/>
+                <field name="code"/>
+                <filter string="Libre" name="status_free" domain="[('status', '=', 'free')]"/>
+                <filter string="Occupée" name="status_occupied" domain="[('status', '=', 'occupied')]"/>
+                <filter string="Indisponible" name="status_unavailable" domain="[('status', '=', 'unavailable')]"/>
+                <separator/>
+                <filter string="Salle classique" name="type_classic" domain="[('room_type', '=', 'classic')]"/>
+                <filter string="Amphithéâtre" name="type_amphitheater" domain="[('room_type', '=', 'amphitheater')]"/>
+                <filter string="Laboratoire informatique" name="type_computer_lab" domain="[('room_type', '=', 'computer_lab')]"/>
+                <filter string="Autre" name="type_other" domain="[('room_type', '=', 'other')]"/>
+                <separator/>
+                <group name="groupby">
+                    <filter string="Statut" name="group_status" context="{'group_by': 'status'}"/>
+                    <filter string="Type" name="group_type" context="{'group_by': 'room_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_room_availability" model="ir.actions.act_window">
+        <field name="name">Disponibilité des salles</field>
+        <field name="res_model">exam.room.availability.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+    </record>
+
+</odoo>

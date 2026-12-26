@@ -93,10 +93,16 @@ class ReportIndividualPlannings(models.AbstractModel):
     def _get_report_values(self, docids, data=None):
         sessions = self.env['exam.session'].browse(docids)
         _check_sessions_validated(sessions)
+        # Un non-responsable ne voit que ses propres surveillances (via user_id) ;
+        # l'impression par le responsable reste inchangée (tous les surveillants).
+        is_manager = self.env.user.has_group('exam_management.group_exam_manager')
         pages = {}
         for session in sessions:
             invigilators = session.exam_ids.room_line_ids.invigilator_ids.sorted(
                 key=lambda invigilator: invigilator.display_name)
+            if not is_manager:
+                invigilators = invigilators.filtered(
+                    lambda invigilator: invigilator.user_id == self.env.user)
             pages[session.id] = [
                 {
                     'invigilator': invigilator,
@@ -149,6 +155,12 @@ class ReportInvigilatorConvocation(models.AbstractModel):
     def _get_report_values(self, docids, data=None):
         data = data or {}
         invigilators = self.env['exam.invigilator'].browse(docids)
+        # Un non-responsable ne voit que ses propres surveillances (via user_id) ;
+        # le responsable conserve l'accès complet, ce qui permet à l'envoi des
+        # convocations de générer la pièce jointe de chaque surveillant.
+        if not self.env.user.has_group('exam_management.group_exam_manager'):
+            invigilators = invigilators.filtered(
+                lambda invigilator: invigilator.user_id == self.env.user)
         session_id = data.get('session_id')
         session = self.env['exam.session'].browse(session_id) if session_id \
             else self.env['exam.session']

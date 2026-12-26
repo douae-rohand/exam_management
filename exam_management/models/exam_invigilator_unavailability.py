@@ -18,6 +18,21 @@ class ExamInvigilatorUnavailability(models.Model):
     date_end = fields.Datetime(string="Fin", required=True)
     reason = fields.Char(string="Motif")
 
+    @api.depends('invigilator_id', 'date_start')
+    def _compute_display_name(self):
+        """Titre lisible dans le fil d'Ariane (sinon Odoo affiche « modèle, id »)."""
+        for unavailability in self:
+            if unavailability.invigilator_id and unavailability.date_start:
+                start = fields.Datetime.context_timestamp(
+                    unavailability, unavailability.date_start)
+                unavailability.display_name = _(
+                    "Indisponibilité de %(name)s le %(start)s",
+                    name=unavailability.invigilator_id.display_name,
+                    start=fields.Datetime.to_string(start),
+                )
+            else:
+                unavailability.display_name = _("Indisponibilité de surveillant")
+
     @api.constrains('date_start', 'date_end')
     def _check_dates(self):
         for unavailability in self:

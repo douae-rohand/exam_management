@@ -89,8 +89,8 @@
         <field name="model">exam.exam</field>
         <field name="arch" type="xml">
             <search string="Rechercher un examen">
-                <field name="name"/>
-                <field name="code"/>
+                <field name="name" string="Matière"
+                    filter_domain="['|', ('name', 'ilike', self), ('code', 'ilike', self)]"/>
                 <field name="session_id"/>
                 <field name="program_id"/>
                 <field name="level_id"/>
@@ -104,6 +104,8 @@
                 <filter string="Proposé automatiquement" name="auto_proposed"
                     domain="[('is_auto_proposed', '=', True)]"/>
                 <filter string="Sans salle" name="no_room" domain="[('room_line_ids', '=', False)]"/>
+                <separator/>
+                <filter string="Période" name="filter_period" date="date_start"/>
                 <separator/>
                 <group name="groupby">
                     <filter string="Session" name="group_session" context="{'group_by': 'session_id'}"/>

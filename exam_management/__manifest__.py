@@ -19,6 +19,7 @@
         'views/exam_session_views.xml',
         'views/exam_exam_views.xml',
         'views/exam_planning_views.xml',
+        'views/exam_room_availability_views.xml',
         'views/menuitems.xml',
     ],
     'assets': {

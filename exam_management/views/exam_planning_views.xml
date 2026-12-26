@@ -133,7 +133,10 @@
         <field name="arch" type="xml">
             <list string="Mes surveillances" default_order="date_start">
                 <header>
-                    <button name="action_my_planning" type="object" string="Mon planning"/>
+                    <!-- display="always" : le bouton reste visible même sans
+                         ligne sélectionnée (défaut Odoo 20 = « selection »). -->
+                    <button name="action_my_planning" type="object" string="Mon planning"
+                        display="always"/>
                 </header>
                 <field name="planning_date"/>
                 <field name="date_start"/>
@@ -155,6 +158,52 @@
             (0, 0, {'view_mode': 'calendar', 'view_id': ref('exam_management.view_exam_exam_calendar')}),
             (0, 0, {'view_mode': 'form', 'view_id': ref('exam_management.view_exam_exam_planning_form')})]"/>
         <field name="search_view_id" ref="view_exam_exam_planning_search"/>
+    </record>
+
+    <!-- Étape 8C — « Historique des affectations » (responsable) : chaque ligne
+         d'affectation salle/surveillant, en lecture seule, avec surveillant,
+         examen, date, salle et session ; recherche et regroupement par
+         surveillant et par session. -->
+    <record id="view_exam_exam_room_history_list" model="ir.ui.view">
+        <field name="name">exam.exam.room.history.list</field>
+        <field name="model">exam.exam.room</field>
+        <field name="arch" type="xml">
+            <list string="Historique des affectations" default_order="date_start"
+                create="false" edit="false" delete="false">
+                <field name="invigilator_ids" widget="many2many_tags"/>
+                <field name="exam_id"/>
+                <field name="date_start"/>
+                <field name="room_id"/>
+                <field name="session_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_exam_exam_room_history_search" model="ir.ui.view">
+        <field name="name">exam.exam.room.history.search</field>
+        <field name="model">exam.exam.room</field>
+        <field name="arch" type="xml">
+            <search string="Rechercher une affectation">
+                <field name="invigilator_ids" string="Surveillant"/>
+                <field name="exam_id"/>
+                <field name="room_id"/>
+                <field name="session_id"/>
+                <group name="groupby">
+                    <filter string="Surveillant" name="group_invigilator"
+                        context="{'group_by': 'invigilator_ids'}"/>
+                    <filter string="Session" name="group_session"
+                        context="{'group_by': 'session_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_exam_assignment_history" model="ir.actions.act_window">
+        <field name="name">Historique des affectations</field>
+        <field name="res_model">exam.exam.room</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_exam_exam_room_history_list"/>
+        <field name="search_view_id" ref="view_exam_exam_room_history_search"/>
     </record>
 
 </odoo>

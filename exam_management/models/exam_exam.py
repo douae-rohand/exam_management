@@ -747,11 +747,15 @@ class ExamExam(models.Model):
     # Accès surveillant (étape 8B)
     # ------------------------------------------------------------------
 
-    @api.model
     def action_my_planning(self):
         """Ouvre le PDF « Mon planning » du surveillant lié à l'utilisateur courant.
 
         Utilisé par le bouton « Mon planning » de la vue « Mes surveillances ».
+        Méthode d'instance (et non @api.model) : le client envoie toujours la
+        liste des identifiants dans args[0] ; pour une méthode @api.model, Odoo
+        ne retire pas args[0] et la liste serait alors passée comme argument
+        supplémentaire (TypeError). Ici, sans sélection, `self` est simplement
+        vide : la méthode ne s'appuie que sur self.env, jamais sur self.
         Le rapport restreint de lui-même un non-responsable à ses propres
         surveillances (report/planning_report.py) : la restriction ne dépend
         donc pas de ce bouton.

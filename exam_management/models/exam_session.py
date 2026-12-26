@@ -147,6 +147,8 @@ class ExamSession(models.Model):
     def action_propose_planning(self):
         """Bouton « Proposer un planning » : place les examens non planifiés."""
         self.ensure_one()
+        if not self.env.user.has_group('exam_management.group_exam_manager'):
+            raise AccessError(_("Seul le responsable des examens peut proposer un planning."))
         report, has_failure = self._propose_planning()
         return {
             'type': 'ir.actions.client',
@@ -162,6 +164,8 @@ class ExamSession(models.Model):
     def action_cancel_proposal(self):
         """Bouton « Annuler la proposition » : retire ce qui a été proposé automatiquement."""
         self.ensure_one()
+        if not self.env.user.has_group('exam_management.group_exam_manager'):
+            raise AccessError(_("Seul le responsable des examens peut annuler une proposition."))
         count = self._cancel_proposal()
         return {
             'type': 'ir.actions.client',
@@ -350,14 +354,27 @@ class ExamSession(models.Model):
         else:
             table = "<p>%s</p>" % escape(_(
                 "Aucune surveillance ne vous est affectée dans cette session."))
+        # Lien vers « Mes surveillances » : uniquement si le surveillant possède
+        # un compte Odoo, sans quoi il ne pourrait pas se connecter pour le voir.
+        link = ""
+        if invigilator.user_id:
+            base_url = self.env['ir.config_parameter'].sudo().get_str('web.base.url')
+            action = self.env.ref(
+                'exam_management.action_exam_my_supervisions', raise_if_not_found=False)
+            if base_url and action:
+                url = "%s/odoo/action-%s" % (base_url.rstrip('/'), action.id)
+                link = "<p><a href='%s'>%s</a></p>" % (
+                    url, escape(_("Consulter mes surveillances dans Odoo")))
         return (
             "<p>Bonjour %s,</p>"
             "<p>%s</p>"
+            "%s"
             "%s"
             "<p>%s</p>" % (
                 escape(invigilator.display_name),
                 escape(intro),
                 table,
+                link,
                 escape(_("Votre planning individuel est joint à cet e-mail au format PDF.")),
             )
         )

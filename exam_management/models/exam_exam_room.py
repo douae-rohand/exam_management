@@ -28,6 +28,10 @@ class ExamExamRoom(models.Model):
     room_capacity = fields.Integer(related='room_id.capacity', string="Capacité")
     date_start = fields.Datetime(related='exam_id.date_start', string="Début")
     date_end = fields.Datetime(related='exam_id.date_end', string="Fin")
+    session_id = fields.Many2one(
+        related='exam_id.session_id',
+        string="Session",
+    )
 
     _exam_room_uniq = models.Constraint(
         'UNIQUE (exam_id, room_id)',

@@ -100,11 +100,16 @@
         <field name="search_view_id" ref="view_exam_invigilator_search"/>
     </record>
 
-    <!-- Étape 8B — « Mes indisponibilités » : le surveillant gère les siennes.
-         Le droit d'accès (security/ir.access.csv) limite déjà lecture,
-         modification et suppression à ses propres lignes ; la création et la
-         règle « dans le futur » sont contrôlées en Python
-         (models/exam_invigilator_unavailability.py). -->
+    <!-- Étape 8B — « Mes indisponibilités » : chaque utilisateur gère les
+         siennes. Le droit d'accès (security/ir.access.csv) limite la lecture,
+         la modification et la suppression du groupe « Surveillant » à ses
+         propres lignes, mais le groupe « Responsable » a un accès global
+         (crud sans domaine) : sans le domaine ci-dessous, un Responsable
+         verrait donc les indisponibilités de TOUS les surveillants dans cet
+         écran « Mes indisponibilités ». Le domaine de l'action borne
+         systématiquement la liste au surveillant lié à l'utilisateur
+         connecté. La création et la règle « dans le futur » sont contrôlées
+         en Python (models/exam_invigilator_unavailability.py). -->
     <record id="view_exam_invigilator_unavailability_list" model="ir.ui.view">
         <field name="name">exam.invigilator.unavailability.list</field>
         <field name="model">exam.invigilator.unavailability</field>
@@ -152,6 +157,11 @@
         <field name="view_mode">list,form</field>
         <field name="view_id" ref="view_exam_invigilator_unavailability_list"/>
         <field name="search_view_id" ref="view_exam_invigilator_unavailability_search"/>
+        <!-- Borne la liste au surveillant lié à l'utilisateur connecté, y
+             compris pour un Responsable (accès global) : sinon cet écran
+             « Mes indisponibilités » afficherait les indisponibilités de tous
+             les surveillants. -->
+        <field name="domain">[('invigilator_id.user_id', '=', uid)]</field>
     </record>
 
 </odoo>
